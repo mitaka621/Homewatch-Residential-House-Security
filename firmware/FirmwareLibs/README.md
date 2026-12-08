@@ -9,6 +9,7 @@ dependency finder only compiles the ones a project actually includes.
 | `SecretStore` | `DeviceCredentials`, NVS storage, compile-time secrets fallback |
 | `Crypto` | Ed25519 signing (TweetNaCl) used during pairing |
 | `DataChannel` | Encrypted, mutually authenticated TCP channel to the portal server |
+| `MlKem` | ML-KEM-768 encapsulation for the `DataChannel` hybrid handshake (mlkem-native v2.1.0) |
 | `Provisioning` | Soft-AP setup wizard web server and server-side pairing verification |
 | `WiFiManager` | Station-mode connect and reconnect |
 | `LedIndicators` | RGB state indicator and single-colour status LED |

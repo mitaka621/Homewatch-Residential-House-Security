@@ -1,5 +1,8 @@
 #include "data_channel.h"
 #include "config.h"
+#include "ml_kem.h"
+#include <memory>
+#include <new>
 #include <WiFi.h>
 #include <esp_system.h>
 #include <esp_random.h>
@@ -33,6 +36,10 @@ namespace data_channel
   static constexpr size_t SEQ_LEN = 8;
   static constexpr size_t ENC_POOL_SIZE = 2;
   static constexpr size_t RX_QUEUE_DEPTH = 2;
+  static constexpr size_t ECDH_SECRET_LEN = 32;
+  static constexpr size_t HYBRID_SECRET_LEN = ECDH_SECRET_LEN + ml_kem::SHARED_SECRET_LEN;
+  static constexpr size_t SERVER_HELLO_LEN = NONCE_LEN + EPHEMERAL_PUB_LEN + ml_kem::ENCAPSULATION_KEY_LEN + SIGNATURE_LEN;
+  static constexpr size_t DEVICE_HELLO_LEN = NONCE_LEN + EPHEMERAL_PUB_LEN + ml_kem::CIPHERTEXT_LEN + SIGNATURE_LEN;
 
   struct SessionState
   {
@@ -580,16 +587,29 @@ namespace data_channel
       return false;
     }
 
-    uint8_t serverHello[NONCE_LEN + EPHEMERAL_PUB_LEN + SIGNATURE_LEN];
-    if (!readExact(_state.client, serverHello, sizeof(serverHello), DATA_CHANNEL_HANDSHAKE_TIMEOUT_MS))
+    std::unique_ptr<uint8_t[]> serverHello(new (std::nothrow) uint8_t[SERVER_HELLO_LEN]);
+    std::unique_ptr<uint8_t[]> deviceHello(new (std::nothrow) uint8_t[DEVICE_HELLO_LEN]);
+    if (!serverHello || !deviceHello)
+    {
+      DEBUG_PRINT("data_channel: failed to allocate handshake buffers");
+      return false;
+    }
+
+    if (!readExact(_state.client, serverHello.get(), SERVER_HELLO_LEN, DATA_CHANNEL_HANDSHAKE_TIMEOUT_MS))
     {
       DEBUG_PRINT("data_channel: failed to read server hello");
       return false;
     }
 
-    const uint8_t *nonceServer = serverHello;
-    const uint8_t *ephemeralServerPub = serverHello + NONCE_LEN;
-    const uint8_t *serverSignature = serverHello + NONCE_LEN + EPHEMERAL_PUB_LEN;
+    const uint8_t *nonceServer = serverHello.get();
+    const uint8_t *ephemeralServerPub = nonceServer + NONCE_LEN;
+    const uint8_t *mlKemEncapsulationKey = ephemeralServerPub + EPHEMERAL_PUB_LEN;
+    const uint8_t *serverSignature = mlKemEncapsulationKey + ml_kem::ENCAPSULATION_KEY_LEN;
+
+    uint8_t *nonceDevice = deviceHello.get();
+    uint8_t *ephemeralDevicePubBytes = nonceDevice + NONCE_LEN;
+    uint8_t *mlKemCiphertext = ephemeralDevicePubBytes + EPHEMERAL_PUB_LEN;
+    uint8_t *deviceSignature = mlKemCiphertext + ml_kem::CIPHERTEXT_LEN;
 
     if (ephemeralServerPub[0] != 0x04)
     {
@@ -608,6 +628,7 @@ namespace data_channel
       mbedtls_sha256_update(&sha, _state.deviceIdRaw, DEVICE_ID_LEN);
       mbedtls_sha256_update(&sha, nonceServer, NONCE_LEN);
       mbedtls_sha256_update(&sha, ephemeralServerPub, EPHEMERAL_PUB_LEN);
+      mbedtls_sha256_update(&sha, mlKemEncapsulationKey, ml_kem::ENCAPSULATION_KEY_LEN);
       mbedtls_sha256_finish(&sha, serverSignatureHash);
       mbedtls_sha256_free(&sha);
     }
@@ -689,8 +710,7 @@ namespace data_channel
     mbedtls_mpi_init(&sharedSecretMpi);
 
     bool ecdhOk = false;
-    uint8_t sharedSecretBytes[32];
-    uint8_t ephemeralDevicePubBytes[EPHEMERAL_PUB_LEN];
+    uint8_t hybridSecret[HYBRID_SECRET_LEN];
 
     do
     {
@@ -702,7 +722,7 @@ namespace data_channel
       size_t outLen = 0;
       if (mbedtls_ecp_point_write_binary(&grp, &ephemeralDevicePub,
                                          MBEDTLS_ECP_PF_UNCOMPRESSED,
-                                         &outLen, ephemeralDevicePubBytes, sizeof(ephemeralDevicePubBytes)) != 0) break;
+                                         &outLen, ephemeralDevicePubBytes, EPHEMERAL_PUB_LEN) != 0) break;
       if (outLen != EPHEMERAL_PUB_LEN) break;
 
       if (mbedtls_ecp_point_read_binary(&grp, &peerEphemeralServerPub, ephemeralServerPub, EPHEMERAL_PUB_LEN) != 0) break;
@@ -711,7 +731,7 @@ namespace data_channel
       if (mbedtls_ecdh_compute_shared(&grp, &sharedSecretMpi, &peerEphemeralServerPub, &ephemeralDevicePriv,
                                       mbedtls_ctr_drbg_random, &ctrDrbg) != 0) break;
 
-      if (mbedtls_mpi_write_binary(&sharedSecretMpi, sharedSecretBytes, sizeof(sharedSecretBytes)) != 0) break;
+      if (mbedtls_mpi_write_binary(&sharedSecretMpi, hybridSecret, ECDH_SECRET_LEN) != 0) break;
 
       ecdhOk = true;
     } while (false);
@@ -730,8 +750,16 @@ namespace data_channel
       return false;
     }
 
-    uint8_t nonceDevice[NONCE_LEN];
-    esp_fill_random(nonceDevice, sizeof(nonceDevice));
+    if (!ml_kem::Encapsulate(mlKemEncapsulationKey, mlKemCiphertext, hybridSecret + ECDH_SECRET_LEN))
+    {
+      DEBUG_PRINT("data_channel: ML-KEM encapsulation failed");
+      mbedtls_ctr_drbg_free(&ctrDrbg);
+      mbedtls_entropy_free(&entropy);
+      memset(hybridSecret, 0, sizeof(hybridSecret));
+      return false;
+    }
+
+    esp_fill_random(nonceDevice, NONCE_LEN);
 
     uint8_t deviceSignatureHash[32];
     {
@@ -745,12 +773,13 @@ namespace data_channel
       mbedtls_sha256_update(&sha, nonceServer, NONCE_LEN);
       mbedtls_sha256_update(&sha, nonceDevice, NONCE_LEN);
       mbedtls_sha256_update(&sha, ephemeralServerPub, EPHEMERAL_PUB_LEN);
+      mbedtls_sha256_update(&sha, mlKemEncapsulationKey, ml_kem::ENCAPSULATION_KEY_LEN);
       mbedtls_sha256_update(&sha, ephemeralDevicePubBytes, EPHEMERAL_PUB_LEN);
+      mbedtls_sha256_update(&sha, mlKemCiphertext, ml_kem::CIPHERTEXT_LEN);
       mbedtls_sha256_finish(&sha, deviceSignatureHash);
       mbedtls_sha256_free(&sha);
     }
 
-    uint8_t deviceSignature[SIGNATURE_LEN];
     bool signOk = false;
     {
       size_t derCap = creds.privateKey.length();
@@ -759,7 +788,7 @@ namespace data_channel
       {
         mbedtls_ctr_drbg_free(&ctrDrbg);
         mbedtls_entropy_free(&entropy);
-        memset(sharedSecretBytes, 0, sizeof(sharedSecretBytes));
+        memset(hybridSecret, 0, sizeof(hybridSecret));
         return false;
       }
       size_t derLen = 0;
@@ -769,7 +798,7 @@ namespace data_channel
         free(derBuf);
         mbedtls_ctr_drbg_free(&ctrDrbg);
         mbedtls_entropy_free(&entropy);
-        memset(sharedSecretBytes, 0, sizeof(sharedSecretBytes));
+        memset(hybridSecret, 0, sizeof(hybridSecret));
         return false;
       }
 
@@ -783,7 +812,7 @@ namespace data_channel
         mbedtls_pk_free(&devicePk);
         mbedtls_ctr_drbg_free(&ctrDrbg);
         mbedtls_entropy_free(&entropy);
-        memset(sharedSecretBytes, 0, sizeof(sharedSecretBytes));
+        memset(hybridSecret, 0, sizeof(hybridSecret));
         return false;
       }
 
@@ -814,19 +843,14 @@ namespace data_channel
     if (!signOk)
     {
       DEBUG_PRINT("data_channel: device sign failed");
-      memset(sharedSecretBytes, 0, sizeof(sharedSecretBytes));
+      memset(hybridSecret, 0, sizeof(hybridSecret));
       return false;
     }
 
-    uint8_t deviceHello[NONCE_LEN + EPHEMERAL_PUB_LEN + SIGNATURE_LEN];
-    memcpy(deviceHello, nonceDevice, NONCE_LEN);
-    memcpy(deviceHello + NONCE_LEN, ephemeralDevicePubBytes, EPHEMERAL_PUB_LEN);
-    memcpy(deviceHello + NONCE_LEN + EPHEMERAL_PUB_LEN, deviceSignature, SIGNATURE_LEN);
-
-    if (!writeAll(_state.client, deviceHello, sizeof(deviceHello)))
+    if (!writeAll(_state.client, deviceHello.get(), DEVICE_HELLO_LEN))
     {
       DEBUG_PRINT("data_channel: failed to send device hello");
-      memset(sharedSecretBytes, 0, sizeof(sharedSecretBytes));
+      memset(hybridSecret, 0, sizeof(hybridSecret));
       return false;
     }
 
@@ -836,12 +860,15 @@ namespace data_channel
 
     const size_t derivedKeyMaterialLen = 32 + IV_BASE_LEN + SESSION_ID_LEN + 32 + IV_BASE_LEN;
     uint8_t derivedKeyMaterial[derivedKeyMaterialLen];
-    const char info[] = DATA_CHANNEL_HKDF_INFO;
+    constexpr size_t infoLabelLen = sizeof(DATA_CHANNEL_HKDF_INFO) - 1;
+    uint8_t hkdfInfo[infoLabelLen + sizeof(deviceSignatureHash)];
+    memcpy(hkdfInfo, DATA_CHANNEL_HKDF_INFO, infoLabelLen);
+    memcpy(hkdfInfo + infoLabelLen, deviceSignatureHash, sizeof(deviceSignatureHash));
     int hkdfRet = hkdfSha256(hkdfSalt, sizeof(hkdfSalt),
-                              sharedSecretBytes, sizeof(sharedSecretBytes),
-                              (const unsigned char *)info, sizeof(info) - 1,
+                              hybridSecret, sizeof(hybridSecret),
+                              hkdfInfo, sizeof(hkdfInfo),
                               derivedKeyMaterial, derivedKeyMaterialLen);
-    memset(sharedSecretBytes, 0, sizeof(sharedSecretBytes));
+    memset(hybridSecret, 0, sizeof(hybridSecret));
     if (hkdfRet != 0)
     {
       DEBUG_PRINT(String("data_channel: HKDF failed: ") + hkdfRet);

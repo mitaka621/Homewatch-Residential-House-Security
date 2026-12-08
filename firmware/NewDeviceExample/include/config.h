@@ -32,8 +32,8 @@
 
 // must match the server, do not change per device
 #define DOMAIN_TAG "campr-provision-v1"
-#define DATA_CHANNEL_DOMAIN_TAG "CAMPR-STREAM-V1"
-#define DATA_CHANNEL_HKDF_INFO "CAMPR-STREAM-V1-derived"
+#define DATA_CHANNEL_DOMAIN_TAG "CAMPR-STREAM-V2"
+#define DATA_CHANNEL_HKDF_INFO "CAMPR-STREAM-V2-derived"
 
 #define DATA_CHANNEL_BUFFER_SIZE 4096
 #define DATA_CHANNEL_HANDSHAKE_TIMEOUT_MS 10000

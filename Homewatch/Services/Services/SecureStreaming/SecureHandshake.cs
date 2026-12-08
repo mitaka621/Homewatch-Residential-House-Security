@@ -6,6 +6,11 @@ using Homewatch.Contracts.Enums;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Org.BouncyCastle.Crypto;
+using Org.BouncyCastle.Crypto.Generators;
+using Org.BouncyCastle.Crypto.Kems;
+using Org.BouncyCastle.Crypto.Parameters;
+using Org.BouncyCastle.Security;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -14,14 +19,20 @@ namespace Homewatch.Core.Services.SecureStreaming
 {
     public class SecureHandshake : ISecureHandshake
     {
-        private const string _domainTag = "CAMPR-STREAM-V1";
-        private const string _hkdfInfo = "CAMPR-STREAM-V1-derived";
+        private const string _domainTag = "CAMPR-STREAM-V2";
+        private const string _hkdfInfo = "CAMPR-STREAM-V2-derived";
         private const int _deviceIdLen = 16;
         private const int _nonceLen = 32;
         private const int _ephemeralPubLen = 65;
         private const int _signatureLen = 64;
         private const int _ivBaseLen = 4;
         private const int _sessionIdLen = 16;
+        private const int _ecdhSecretLen = 32;
+        private const int _mlKemEncapsulationKeyLen = 1184;
+        private const int _mlKemCiphertextLen = 1088;
+        private const int _mlKemSharedSecretLen = 32;
+        private const int _serverHelloLen = _nonceLen + _ephemeralPubLen + _mlKemEncapsulationKeyLen + _signatureLen;
+        private const int _deviceHelloLen = _nonceLen + _ephemeralPubLen + _mlKemCiphertextLen + _signatureLen;
 
         private readonly ILogger<SecureHandshake> _logger;
         private readonly IServiceProvider _serviceProvider;
@@ -93,31 +104,38 @@ namespace Homewatch.Core.Services.SecureStreaming
             var ephemeralServerParams = ephemeralServer.ExportParameters(false);
             var ephemeralServerPubBytes = ExportUncompressedPoint(ephemeralServerParams.Q);
 
+            var mlKemKeyPair = GenerateMlKemKeyPair();
+            var mlKemEncapsulationKey = ((MLKemPublicKeyParameters)mlKemKeyPair.Public).GetEncoded();
+
             var serverSignatureInput = Concat(
                 Encoding.ASCII.GetBytes(_domainTag + "\0"),
                 deviceIdBytes,
                 nonceServer,
-                ephemeralServerPubBytes);
+                ephemeralServerPubBytes,
+                mlKemEncapsulationKey);
             var serverSignatureHash = SHA256.HashData(serverSignatureInput);
             var serverSignature = _serverIdentityService.SignHashRawP1363(serverSignatureHash);
 
-            var serverHello = new byte[_nonceLen + _ephemeralPubLen + _signatureLen];
-            Buffer.BlockCopy(nonceServer, 0, serverHello, 0, _nonceLen);
-            Buffer.BlockCopy(ephemeralServerPubBytes, 0, serverHello, _nonceLen, _ephemeralPubLen);
-            Buffer.BlockCopy(serverSignature, 0, serverHello, _nonceLen + _ephemeralPubLen, _signatureLen);
+            var serverHello = Concat(nonceServer, ephemeralServerPubBytes, mlKemEncapsulationKey, serverSignature);
+            if (serverHello.Length != _serverHelloLen)
+            {
+                throw new InvalidOperationException($"Unexpected server hello length {serverHello.Length}");
+            }
 
             await stream.WriteAsync(serverHello, timeoutCts.Token);
             await stream.FlushAsync(timeoutCts.Token);
 
-            var deviceHello = new byte[_nonceLen + _ephemeralPubLen + _signatureLen];
+            var deviceHello = new byte[_deviceHelloLen];
             await ReadExactAsync(stream, deviceHello, timeoutCts.Token);
 
             var nonceDevice = new byte[_nonceLen];
             var ephemeralDevicePubBytes = new byte[_ephemeralPubLen];
+            var mlKemCiphertext = new byte[_mlKemCiphertextLen];
             var deviceSignature = new byte[_signatureLen];
             Buffer.BlockCopy(deviceHello, 0, nonceDevice, 0, _nonceLen);
             Buffer.BlockCopy(deviceHello, _nonceLen, ephemeralDevicePubBytes, 0, _ephemeralPubLen);
-            Buffer.BlockCopy(deviceHello, _nonceLen + _ephemeralPubLen, deviceSignature, 0, _signatureLen);
+            Buffer.BlockCopy(deviceHello, _nonceLen + _ephemeralPubLen, mlKemCiphertext, 0, _mlKemCiphertextLen);
+            Buffer.BlockCopy(deviceHello, _nonceLen + _ephemeralPubLen + _mlKemCiphertextLen, deviceSignature, 0, _signatureLen);
 
             if (ephemeralDevicePubBytes[0] != 0x04)
             {
@@ -131,7 +149,9 @@ namespace Homewatch.Core.Services.SecureStreaming
                 nonceServer,
                 nonceDevice,
                 ephemeralServerPubBytes,
-                ephemeralDevicePubBytes);
+                mlKemEncapsulationKey,
+                ephemeralDevicePubBytes,
+                mlKemCiphertext);
             var deviceSignatureHash = SHA256.HashData(deviceSignatureInput);
 
             using var deviceIdentityKey = ECDsa.Create();
@@ -170,14 +190,29 @@ namespace Homewatch.Core.Services.SecureStreaming
                 return null;
             }
 
-            byte[] sharedSecret;
+            var hybridSecret = new byte[_ecdhSecretLen + _mlKemSharedSecretLen];
             try
             {
-                sharedSecret = ephemeralServer.DeriveRawSecretAgreement(ephemeralDevicePubKey.PublicKey);
+                var ecdhSecret = ephemeralServer.DeriveRawSecretAgreement(ephemeralDevicePubKey.PublicKey);
+                Buffer.BlockCopy(ecdhSecret, 0, hybridSecret, 0, _ecdhSecretLen);
+                CryptographicOperations.ZeroMemory(ecdhSecret);
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Stream {DeviceId}: ECDH derive failed", device.Id);
+                return null;
+            }
+
+            try
+            {
+                var mlKemDecapsulator = new MLKemDecapsulator(MLKemParameters.ml_kem_768);
+                mlKemDecapsulator.Init(mlKemKeyPair.Private);
+                mlKemDecapsulator.Decapsulate(mlKemCiphertext, hybridSecret.AsSpan(_ecdhSecretLen, _mlKemSharedSecretLen));
+            }
+            catch (Exception ex)
+            {
+                CryptographicOperations.ZeroMemory(hybridSecret);
+                _logger.LogWarning(ex, "Stream {DeviceId}: ML-KEM decapsulation failed", device.Id);
                 return null;
             }
 
@@ -188,12 +223,12 @@ namespace Homewatch.Core.Services.SecureStreaming
             const int derivedLen = 32 + _ivBaseLen + _sessionIdLen + 32 + _ivBaseLen;
             var derivedKeyMaterial = HKDF.DeriveKey(
                 HashAlgorithmName.SHA256,
-                ikm: sharedSecret,
+                ikm: hybridSecret,
                 outputLength: derivedLen,
                 salt: hkdfSalt,
-                info: Encoding.ASCII.GetBytes(_hkdfInfo));
+                info: Concat(Encoding.ASCII.GetBytes(_hkdfInfo), deviceSignatureHash));
 
-            CryptographicOperations.ZeroMemory(sharedSecret);
+            CryptographicOperations.ZeroMemory(hybridSecret);
 
             var sessionKey = new byte[32];
             var ivBase = new byte[_ivBaseLen];
@@ -224,6 +259,13 @@ namespace Homewatch.Core.Services.SecureStreaming
             };
 
             return new SecureChannel(stream, sessionMaterial, _configuration);
+        }
+
+        private AsymmetricCipherKeyPair GenerateMlKemKeyPair()
+        {
+            var keyPairGenerator = new MLKemKeyPairGenerator();
+            keyPairGenerator.Init(new MLKemKeyGenerationParameters(new SecureRandom(), MLKemParameters.ml_kem_768));
+            return keyPairGenerator.GenerateKeyPair();
         }
 
         private static async Task ReadExactAsync(Stream stream, byte[] buffer, CancellationToken cancellationToken)

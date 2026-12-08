@@ -1,10 +1,11 @@
 {
   "name": "DataChannel",
   "version": "1.0.0",
-  "description": "Mutually authenticated encrypted TCP channel to the portal server. Sends and receives arbitrary payloads.",
+  "description": "Mutually authenticated encrypted TCP channel to the portal server with a hybrid P-256 ECDH and ML-KEM-768 handshake. Sends and receives arbitrary payloads.",
   "frameworks": "arduino",
   "platforms": "espressif32",
   "dependencies": {
-    "SecretStore": "*"
+    "SecretStore": "*",
+    "MlKem": "*"
   }
 }

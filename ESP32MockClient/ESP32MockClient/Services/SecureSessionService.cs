@@ -1,5 +1,7 @@
 using ESP32MockClient.Configuration;
 using ESP32MockClient.Models;
+using Org.BouncyCastle.Crypto.Kems;
+using Org.BouncyCastle.Crypto.Parameters;
 using System.Buffers.Binary;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -10,10 +12,13 @@ namespace ESP32MockClient.Services;
 
 public class SecureSessionService : IDisposable
 {
-    private const string _streamDomainTag = "CAMPR-STREAM-V1";
-    private const string _streamHkdfInfo = "CAMPR-STREAM-V1-derived";
+    private const string _streamDomainTag = "CAMPR-STREAM-V2";
+    private const string _streamHkdfInfo = "CAMPR-STREAM-V2-derived";
     private const int _handshakeTimeoutMs = 10000;
-    private const int _serverHelloLength = 32 + 65 + 64;
+    private const int _mlKemEncapsulationKeyLength = 1184;
+    private const int _mlKemCiphertextLength = 1088;
+    private const int _mlKemSharedSecretLength = 32;
+    private const int _serverHelloLength = 32 + 65 + _mlKemEncapsulationKeyLength + 64;
     private const int _maxCommandCipherBytes = 4096;
     private const byte _commandVersion = 1;
     private const byte _commandResetSecurityAlarm = 1;
@@ -161,7 +166,8 @@ public class SecureSessionService : IDisposable
         var serverHello = ReadExact(_serverHelloLength);
         var nonceServer = serverHello[..32];
         var ephemeralServerPub = serverHello[32..97];
-        var serverSignature = serverHello[97..161];
+        var mlKemEncapsulationKey = serverHello[97..(97 + _mlKemEncapsulationKeyLength)];
+        var serverSignature = serverHello[(97 + _mlKemEncapsulationKeyLength)..];
 
         if (ephemeralServerPub[0] != 0x04)
         {
@@ -171,7 +177,8 @@ public class SecureSessionService : IDisposable
 
         var domain = DomainWithNullTerminator(_streamDomainTag);
 
-        var serverSignatureHash = SHA256.HashData(Concat(domain, _deviceIdRaw, nonceServer, ephemeralServerPub));
+        var serverSignatureHash = SHA256.HashData(
+            Concat(domain, _deviceIdRaw, nonceServer, ephemeralServerPub, mlKemEncapsulationKey));
         if (!VerifyServerSignature(credentials.ServerIdentityPublicKey, serverSignatureHash, serverSignature))
         {
             Console.WriteLine("[Stream] Server signature INVALID");
@@ -180,19 +187,25 @@ public class SecureSessionService : IDisposable
 
         using var deviceEcdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
         var ephemeralDevicePub = ExportUncompressedPublicKey(deviceEcdh);
-        var sharedSecret = DeriveSharedSecret(deviceEcdh, ephemeralServerPub);
+        var ecdhSecret = DeriveSharedSecret(deviceEcdh, ephemeralServerPub);
+
+        var (mlKemCiphertext, mlKemSharedSecret) = EncapsulateMlKem(mlKemEncapsulationKey);
+        var hybridSecret = Concat(ecdhSecret, mlKemSharedSecret);
+        CryptographicOperations.ZeroMemory(ecdhSecret);
+        CryptographicOperations.ZeroMemory(mlKemSharedSecret);
 
         var nonceDevice = RandomNumberGenerator.GetBytes(32);
 
         var deviceSignatureHash = SHA256.HashData(
-            Concat(domain, _deviceIdRaw, nonceServer, nonceDevice, ephemeralServerPub, ephemeralDevicePub));
+            Concat(domain, _deviceIdRaw, nonceServer, nonceDevice, ephemeralServerPub, mlKemEncapsulationKey, ephemeralDevicePub, mlKemCiphertext));
         var deviceSignature = SignDeviceHello(credentials.PrivateKey, deviceSignatureHash);
 
-        WriteAll(Concat(nonceDevice, ephemeralDevicePub, deviceSignature));
+        WriteAll(Concat(nonceDevice, ephemeralDevicePub, mlKemCiphertext, deviceSignature));
 
         var salt = Concat(nonceServer, nonceDevice);
-        var info = Encoding.ASCII.GetBytes(_streamHkdfInfo);
-        var keyMaterial = HKDF.DeriveKey(HashAlgorithmName.SHA256, sharedSecret, 32 + 4 + 16 + 32 + 4, salt, info);
+        var info = Concat(Encoding.ASCII.GetBytes(_streamHkdfInfo), deviceSignatureHash);
+        var keyMaterial = HKDF.DeriveKey(HashAlgorithmName.SHA256, hybridSecret, 32 + 4 + 16 + 32 + 4, salt, info);
+        CryptographicOperations.ZeroMemory(hybridSecret);
 
         var sessionKey = keyMaterial[..32];
         _ivBase = keyMaterial[32..36];
@@ -530,6 +543,18 @@ public class SecureSessionService : IDisposable
 
         using var serverEcdh = ECDiffieHellman.Create(serverParameters);
         return deviceEcdh.DeriveRawSecretAgreement(serverEcdh.PublicKey);
+    }
+
+    private static (byte[] ciphertext, byte[] sharedSecret) EncapsulateMlKem(byte[] encapsulationKey)
+    {
+        var encapsulator = new MLKemEncapsulator(MLKemParameters.ml_kem_768);
+        encapsulator.Init(MLKemPublicKeyParameters.FromEncoding(MLKemParameters.ml_kem_768, encapsulationKey));
+
+        var ciphertext = new byte[_mlKemCiphertextLength];
+        var sharedSecret = new byte[_mlKemSharedSecretLength];
+        encapsulator.Encapsulate(ciphertext, sharedSecret);
+
+        return (ciphertext, sharedSecret);
     }
 
     private static byte[] DomainWithNullTerminator(string tag)
