@@ -379,7 +379,7 @@ void loop()
 {
   handleResetButton();
 
-  if (DEBUG_ON)
+  if (DEBUG_ON || _state == STATE_AP_PROVISIONING)
     led_indicator::tick();
 
   status_led::tick();

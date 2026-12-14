@@ -300,7 +300,7 @@ namespace Homewatch.Extensions
             logging.Services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<ILoggerProvider, DatabaseLoggerProvider>());
             logging.Services.AddHostedService<LoggerDatabaseWriterService>();
-            logging.AddFilter<DatabaseLoggerProvider>(level => level >= LogLevel.Information);
+            logging.AddFilter<DatabaseLoggerProvider>(level => level >= LogLevel.Warning);
 
             return logging;
         }

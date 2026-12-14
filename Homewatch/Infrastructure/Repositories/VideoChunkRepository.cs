@@ -1,9 +1,9 @@
-using MapsterMapper;
 using Homewatch.Contracts.Abstractions.Repositories;
 using Homewatch.Contracts.Dtos.RemoteStorageDtos;
 using Homewatch.Contracts.Dtos.VideoChunkDtos;
 using Homewatch.Infrastructure.Data;
 using Homewatch.Infrastructure.Data.Entities;
+using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
 
 namespace Homewatch.Infrastructure.Repositories
@@ -68,7 +68,7 @@ namespace Homewatch.Infrastructure.Repositories
 
             return await db.VideoChunks
                 .AsNoTracking()
-                .Where(x => x.ChunkEndTime < expirationCutoffUtc)
+                .Where(x => x.ChunkEndTime < expirationCutoffUtc && !x.IsDeletedFromLocalStorage)
                 .Select(x => new ExpiredVideoChunkDto
                 {
                     Id = x.Id,

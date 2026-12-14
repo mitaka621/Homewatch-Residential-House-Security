@@ -50,7 +50,6 @@ namespace data_channel
     uint8_t dnIvBase[IV_BASE_LEN];
     uint8_t sessionId[SESSION_ID_LEN];
     uint64_t seq;
-    unsigned long startedAtMs;
     esp_gcm_context gcm;
     bool active;
   };
@@ -908,7 +907,6 @@ namespace data_channel
 
     _state.seq = 0;
     _dnSeq = 0;
-    _state.startedAtMs = millis();
     _state.active = true;
 
     DEBUG_PRINT("data_channel: handshake complete");
@@ -967,18 +965,6 @@ namespace data_channel
     }
     if (!_state.client.connected())
     {
-      resetState();
-      return false;
-    }
-    if (millis() - _state.startedAtMs > DATA_CHANNEL_MAX_SESSION_DURATION_MS)
-    {
-      DEBUG_PRINT("data_channel: session expired by time");
-      resetState();
-      return false;
-    }
-    if (_state.seq >= DATA_CHANNEL_MAX_SESSION_MESSAGES)
-    {
-      DEBUG_PRINT("data_channel: session expired by frame count");
       resetState();
       return false;
     }
