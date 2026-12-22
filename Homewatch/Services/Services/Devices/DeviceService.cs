@@ -24,6 +24,8 @@ namespace Homewatch.Core.Services.Devices
         private readonly ISmokeAlarmTelemetryRepository _smokeAlarmTelemetryRepository;
         private readonly ICameraRepository _cameraRepository;
         private readonly ISmokeAlarmRepository _smokeAlarmRepository;
+        private readonly IWaterLeakDetectorConfigurationRepository _waterLeakDetectorConfigurationRepository;
+        private readonly IWaterLeakDetectorRepository _waterLeakDetectorRepository;
 
         public DeviceService(
             IDeviceRepository deviceRepository,
@@ -38,7 +40,9 @@ namespace Homewatch.Core.Services.Devices
             ISmokeAlarmDetectorConfigurationRepository smokeAlarmDetectorConfigurationRepository,
             ISmokeAlarmTelemetryRepository smokeAlarmTelemetryRepository,
             ICameraRepository cameraRepository,
-            ISmokeAlarmRepository smokeAlarmRepository)
+            ISmokeAlarmRepository smokeAlarmRepository,
+            IWaterLeakDetectorConfigurationRepository waterLeakDetectorConfigurationRepository,
+            IWaterLeakDetectorRepository waterLeakDetectorRepository)
         {
             _deviceRepository = deviceRepository;
             _mapper = mapper;
@@ -51,6 +55,8 @@ namespace Homewatch.Core.Services.Devices
             _smokeAlarmTelemetryRepository = smokeAlarmTelemetryRepository;
             _cameraRepository = cameraRepository;
             _smokeAlarmRepository = smokeAlarmRepository;
+            _waterLeakDetectorConfigurationRepository = waterLeakDetectorConfigurationRepository;
+            _waterLeakDetectorRepository = waterLeakDetectorRepository;
         }
 
 
@@ -73,6 +79,9 @@ namespace Homewatch.Core.Services.Devices
                     break;
                 case DeviceTypeCategories.SmokeAlarm:
                     await _smokeAlarmDetectorConfigurationRepository.AddDefaultSmokeAlarmConfigurationToDeviceAsync(deviceId, uow);
+                    break;
+                case DeviceTypeCategories.WaterLeak:
+                    await _waterLeakDetectorConfigurationRepository.AddDefaultWaterLeakConfigurationToDeviceAsync(deviceId, uow);
                     break;
                 default:
                     break;
@@ -111,6 +120,28 @@ namespace Homewatch.Core.Services.Devices
                                 BatterySOCPercent = x.LatestTelemetry.BatterySOCPercent,
                                 BatteryVoltage = x.LatestTelemetry.BatteryVoltage,
                                 BootCount = x.LatestTelemetry.BootCount,
+                                CreatedAt = x.CreatedAt,
+                                Fingerprint = x.Fingerprint,
+                                Id = x.Id,
+                                Ipv4Address = x.Ipv4Address,
+                                Name = x.Name,
+                                LatestCommunicationTime = x.LatestTelemetry.LoggedTimeUTC,
+                                PairStatus = x.PairStatus,
+                                UpdatedAt = x.UpdatedAt
+                            }).ToList());
+                        break;
+                    case DeviceTypeCategories.WaterLeak:
+                        var waterLeakDetectors = await _waterLeakDetectorRepository.GetAllWaterLeakDetectorsWithTypeAndLatestTelemetryAsync(filterModel);
+
+                        result.WaterLeakDetectors = waterLeakDetectors.GroupBy(x => x.DeviceType)
+                            .ToDictionary(g => _mapper.Map<DeviceTypeDisplayModel>(g.Key!), g => g.Select(x => new WaterLeakDisplayModel()
+                            {
+                                BatteryStateOfChargePercent = x.LatestTelemetry.BatteryStateOfChargePercent,
+                                BatteryVoltage = x.LatestTelemetry.BatteryVoltage,
+                                BootCount = x.LatestTelemetry.BootCount,
+                                IsLeakActive = x.LatestTelemetry.IsLeakActive,
+                                RopeResistanceKiloohms = x.LatestTelemetry.RopeResistanceKiloohms,
+                                RopeSenseMillivolts = x.LatestTelemetry.RopeSenseMillivolts,
                                 CreatedAt = x.CreatedAt,
                                 Fingerprint = x.Fingerprint,
                                 Id = x.Id,

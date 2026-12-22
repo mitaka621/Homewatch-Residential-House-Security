@@ -12,8 +12,6 @@
 #define STATUS_LED_BLINK_INTERVAL_MS 400
 
 #define BUZZER_PIN 40
-#define BUZZER_ON_MS 80
-#define BUZZER_OFF_MS 50
 
 #define NVS_NAMESPACE "settings"
 

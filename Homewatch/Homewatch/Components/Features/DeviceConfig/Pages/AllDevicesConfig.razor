@@ -101,7 +101,7 @@
     </MudPaper>
 
     @{
-        var currentDevicesCount = _deviceDisplayModels.Cameras.Values.Count + _deviceDisplayModels.SmokeAlarms.Values.Count;
+        var currentDevicesCount = _deviceDisplayModels.Cameras.Values.Count + _deviceDisplayModels.SmokeAlarms.Values.Count + _deviceDisplayModels.WaterLeakDetectors.Values.Count;
     }
 
     @if (currentDevicesCount== 0)
@@ -331,6 +331,179 @@
                                                 <MudIcon Icon="@Icons.Material.Filled.BatteryFull" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
                                                 <MudText Typo="Typo.body2">
                                                     <strong>Battery latest state of charge:</strong> @device.BatterySOCPercent %
+                                                </MudText>
+                                            </div>
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.BatteryUnknown" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                <MudText Typo="Typo.body2">
+                                                    <strong>Battery latest voltage:</strong> @device.BatteryVoltage V
+                                                </MudText>
+                                            </div>
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                <MudText Typo="Typo.body2">
+                                                    <strong>Total boot counts:</strong> @device.BootCount
+                                                </MudText>
+                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(device.FirmwareVersion))
+                                            {
+                                                <div class="d-flex align-center">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                    <MudText Typo="Typo.body2">
+                                                        <strong>Firmware:</strong> @device.FirmwareVersion
+                                                    </MudText>
+                                                </div>
+                                            }
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                <MudText Typo="Typo.body2">
+                                                    <strong>Added:</strong> @_userTimeZoneService.ToLocal(device.CreatedAt).ToString("MMM dd, yyyy")
+                                                </MudText>
+                                            </div>
+                                            @if (device.UpdatedAt.HasValue)
+                                            {
+                                                <div class="d-flex align-center">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Update" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                    <MudText Typo="Typo.body2">
+                                                        <strong>Updated:</strong> @_userTimeZoneService.ToLocal(device.UpdatedAt.Value).ToString("MMM dd, yyyy HH:mm")
+                                                    </MudText>
+                                                </div>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(device.Fingerprint))
+                                            {
+                                                <MudTooltip Text="@device.Fingerprint">
+                                                    <div class="d-flex align-center">
+                                                        <MudIcon Icon="@Icons.Material.Filled.Fingerprint" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                        <MudText Typo="Typo.body2">
+                                                            <strong>Fingerprint:</strong> @(device.Fingerprint)
+                                                        </MudText>
+                                                    </div>
+                                                </MudTooltip>
+                                            }
+                                        </MudStack>
+                                    </MudCardContent>
+
+                                    <MudCardActions Class="d-flex justify-space-between">
+                                        @if (device.PairStatus != DevicePairStatus.Removed)
+                                        {
+
+                                            <MudButton StartIcon="@Icons.Material.Filled.Edit"
+                                                        Color="Color.Secondary"
+                                                        Size="Size.Small"
+                                                        Variant="Variant.Text"
+                                                        OnClick="() => ConfigureDevice(device.Id)">
+                                                Configure
+                                            </MudButton>
+                                            <MudButton StartIcon="@Icons.Material.Filled.Delete"
+                                                       Color="Color.Error"
+                                                       Size="Size.Small"
+                                                       Variant="Variant.Text"
+                                                       OnClick="() => ShowForgetDialog(device)">
+                                                Forget
+                                            </MudButton>
+                                        }
+                                        else
+                                        {
+                                            <MudButton StartIcon="@Icons.Material.Filled.Restore"
+                                                       Color="Color.Primary"
+                                                       Size="Size.Small"
+                                                       Variant="Variant.Text"
+                                                       OnClick="() => RestoreCamera(device.Id)">
+                                                Restore
+                                            </MudButton>
+                                        }
+                                    </MudCardActions>
+                                </MudCard>
+                            }
+                        </div>
+                    </MudItem>
+                </MudGrid>
+            }
+            <!--water leak detectors-->
+            @foreach (var deviceWithType in _deviceDisplayModels.WaterLeakDetectors)
+            {
+                <MudGrid>
+                    <MudItem xs="12" md="4" lg="3">
+                        <div class="device-type-info">
+                            <div class="device-type-header">
+                                <div class="device-type-icon-frame">
+                                    <img class="device-type-icon" src="@deviceWithType.Key.GetIconUrl(_deviceTypeIconStorageService)" alt="@deviceWithType.Key.Name" />
+                                </div>
+                                <div class="device-type-heading">
+                                    <DeviceCategoryChip Category="@deviceWithType.Key.DeviceCategory" Class="ma-0" />
+                                    <MudText Typo="Typo.h6" Class="device-type-name">@deviceWithType.Key.Name</MudText>
+                                </div>
+                            </div>
+                            <MudText Typo="Typo.body2" Class="device-type-description mud-text-secondary">
+                                @deviceWithType.Key.Description
+                            </MudText>
+                        </div>
+                    </MudItem>
+                    <MudItem xs="12" md="8" lg="9">
+                        <div class="device-cards-grid">
+                            @foreach (var device in deviceWithType.Value)
+                            {
+                                <MudCard Elevation="6" Class="camera-config-card">
+                                    <MudCardHeader>
+                                        <CardHeaderContent>
+                                            <div class="d-flex align-center justify-space-between">
+                                                <div class="device-card-title">
+                                                    <MudText Typo="Typo.h6">
+                                                        <MudIcon Icon="@Icons.Material.Filled.WaterDrop" Size="Size.Small" Class="mr-2" />
+                                                        @(device.Name ?? "Unnamed Device")
+                                                    </MudText>
+                                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="config-truncate">
+                                                        ID: @device.Id
+                                                    </MudText>
+                                                </div>
+                                                <MudChip T="string" Color="@GetStatusColor(device.PairStatus)"
+                                                         Class="flex-shrink-0"
+                                                         Size="Size.Small"
+                                                         Icon="@GetStatusIcon(device.PairStatus)">
+                                                    @MiscUtilities.GetDisplayNameAttributeValue(device.PairStatus)
+                                                </MudChip>
+                                            </div>
+                                        </CardHeaderContent>
+                                    </MudCardHeader>
+                                    <MudCardContent>
+                                        <MudStack Spacing="2">
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.NetworkWifi" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                <MudText Typo="Typo.body2">
+                                                    <strong>IP:</strong> @(string.IsNullOrWhiteSpace(device.Ipv4Address) ? "Unknown" : device.Ipv4Address)
+                                                </MudText>
+                                            </div>
+                                            @if (device.UpdatedAt.HasValue)
+                                            {
+                                                <div class="d-flex align-center">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                    <MudText Typo="Typo.body2">
+                                                        <strong>Last communication from device:</strong> @MiscUtilities.TimeElapsedUntilNowInWords(device.LatestCommunicationTime)
+                                                    </MudText>
+                                                </div>
+                                            }
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.WaterDrop" Size="Size.Small" Class="mr-2" Color="@(device.IsLeakActive ? Color.Error : Color.Secondary)" />
+                                                <MudText Typo="Typo.body2" Color="@(device.IsLeakActive ? Color.Error : Color.Inherit)">
+                                                    <strong>Water leak:</strong> @(device.IsLeakActive ? "Detected" : "Not detected")
+                                                </MudText>
+                                            </div>
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                <MudText Typo="Typo.body2">
+                                                    <strong>Rope resistance:</strong> @(device.RopeResistanceKiloohms is int kiloohms ? $"{kiloohms} kΩ" : "Open")
+                                                </MudText>
+                                            </div>
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.Sensors" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                <MudText Typo="Typo.body2">
+                                                    <strong>Rope sense voltage:</strong> @device.RopeSenseMillivolts mV
+                                                </MudText>
+                                            </div>
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.BatteryFull" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                <MudText Typo="Typo.body2">
+                                                    <strong>Battery latest state of charge:</strong> @device.BatteryStateOfChargePercent %
                                                 </MudText>
                                             </div>
                                             <div class="d-flex align-center">

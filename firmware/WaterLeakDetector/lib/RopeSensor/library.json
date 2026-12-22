@@ -1,0 +1,7 @@
+{
+  "name": "RopeSensor",
+  "version": "1.0.0",
+  "description": "Water leak sensing rope read through a high value pull-up, with polarity reversal and deep sleep arming.",
+  "frameworks": "arduino",
+  "platforms": "espressif32"
+}

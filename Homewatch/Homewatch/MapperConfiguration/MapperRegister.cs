@@ -7,6 +7,7 @@ using Homewatch.Contracts.Dtos.PreprovisionAttemptDtos;
 using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos;
 using Homewatch.Contracts.Dtos.UserCameraLayoutDtos;
 using Homewatch.Contracts.Dtos.VideoChunkDtos;
+using Homewatch.Contracts.Dtos.WaterLeakDetectorDtos;
 using Homewatch.Contracts.Enums;
 using Homewatch.Contracts.Models;
 using Homewatch.Infrastructure.Data.Entities;
@@ -71,6 +72,16 @@ namespace Homewatch.MapperConfiguration
             RegisterTwoWayMap<DeviceDto, SmokeAlarmDisplayModel>(config);
 
             RegisterTwoWayMap<SmokeAlarmShortPayloadDto, SmokeAlarmTelemetry>(config);
+
+            RegisterTwoWayMap<WaterLeakConfigurationDto, WaterLeakDetectorConfiguration>(config);
+
+            RegisterTwoWayMap<WaterLeakDetectorPayloadDto, WaterLeakTelemetry>(config);
+
+            RegisterTwoWayMap<WaterLeakConfigurationDto, WaterLeakConfigurationModel>(config);
+
+            RegisterTwoWayMap<WaterLeakDisplayModel, DeviceDisplayModel>(config);
+
+            RegisterTwoWayMap<DeviceDto, WaterLeakDisplayModel>(config);
 
             RegisterTwoWayMap<DeviceStreamingHandshakeDto, DeviceStreamingHandshakeWithCameraConfigDto>(config);
 

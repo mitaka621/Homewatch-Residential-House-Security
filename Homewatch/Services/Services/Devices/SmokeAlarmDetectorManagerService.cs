@@ -65,32 +65,40 @@ namespace Homewatch.Core.Services.Devices
                 });
             }
 
+            var fireDetectedNotification = new CreateNotificationDto()
+            {
+                Name = $"FIRE DETECTED - {config.DeviceName}",
+                Description = $"The smoke alarm activated",
+                Icon = Icons.Material.Filled.LocalFireDepartment,
+                IconColor = Color.Error,
+                IsUnique = true,
+                NotificationType = NotificationType.EnvironmentalAlert,
+                RelativeRedirectUrl = AppRoutes.DeviceConfig(config.DeviceId)
+            };
+
+            var fireClearedNotification = new CreateNotificationDto()
+            {
+                Name = $"Fire alarm cleared - {config.DeviceName}",
+                Description = "The smoke alarm stopped sounding",
+                Icon = Icons.Material.Filled.FireExtinguisher,
+                IconColor = Color.Success,
+                IsUnique = true,
+                NotificationType = NotificationType.EnvironmentalAlert,
+                RelativeRedirectUrl = AppRoutes.DeviceConfig(config.DeviceId)
+            };
+
             if (payload.Event == SmokeAlarmEvent.FireAlarm)
             {
-                _ = _notificationService.PushNotificationToAllUsersAsync(new CreateNotificationDto()
-                {
-                    Name = $"FIRE DETECTED - {config.DeviceName}",
-                    Description = $"The smoke alarm activated",
-                    Icon = Icons.Material.Filled.LocalFireDepartment,
-                    IconColor = Color.Error,
-                    IsUnique = true,
-                    NotificationType = NotificationType.EnvironmentalAlert,
-                    RelativeRedirectUrl = AppRoutes.DeviceConfig(config.DeviceId)
-                });
+                await _notificationService.DismissAllNotificationsOnTopicAsync(fireClearedNotification);
+
+                _ = _notificationService.PushNotificationToAllUsersAsync(fireDetectedNotification);
             }
 
             if (previousTelemetry?.Event == SmokeAlarmEvent.FireAlarm && payload.Event != SmokeAlarmEvent.FireAlarm)
             {
-                _ = _notificationService.PushNotificationToAllUsersAsync(new CreateNotificationDto()
-                {
-                    Name = $"Fire alarm cleared - {config.DeviceName}",
-                    Description = "The smoke alarm stopped sounding",
-                    Icon = Icons.Material.Filled.FireExtinguisher,
-                    IconColor = Color.Success,
-                    IsUnique = true,
-                    NotificationType = NotificationType.EnvironmentalAlert,
-                    RelativeRedirectUrl = AppRoutes.DeviceConfig(config.DeviceId)
-                });
+                await _notificationService.DismissAllNotificationsOnTopicAsync(fireDetectedNotification);
+
+                _ = _notificationService.PushNotificationToAllUsersAsync(fireClearedNotification);
             }
 
             if (!payload.IsCharging)

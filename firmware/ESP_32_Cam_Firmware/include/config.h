@@ -47,14 +47,12 @@
 #define MOTION_ROTATE_DPS 45.0f
 #define MOTION_WARMUP_MS 1500
 
-#define CASE_SWITCH_INSTALLED true
+#define CASE_SWITCH_INSTALLED false
 #define CASE_SWITCH_PIN 2
 #define CASE_SWITCH_DEBOUNCE_MS 50
 
 // alarm buzzer on MX1508 motor B channel (IN3 driven, IN4 tied to GND)
 #define BUZZER_PIN 40
-#define BUZZER_ON_MS 80
-#define BUZZER_OFF_MS 50
 
 #define NVS_NAMESPACE "settings"
 

@@ -11,6 +11,7 @@ namespace Homewatch.Components.Shared
             {
                 DeviceTypeCategories.Camera => Color.Primary,
                 DeviceTypeCategories.SmokeAlarm => Color.Secondary,
+                DeviceTypeCategories.WaterLeak => Color.Info,
                 _ => Color.Default,
             };
         }
@@ -21,6 +22,7 @@ namespace Homewatch.Components.Shared
             {
                 DeviceTypeCategories.Camera => Icons.Material.Filled.Videocam,
                 DeviceTypeCategories.SmokeAlarm => Icons.Material.Filled.LocalFireDepartment,
+                DeviceTypeCategories.WaterLeak => Icons.Material.Filled.WaterDrop,
                 _ => Icons.Material.Filled.DeviceHub,
             };
         }

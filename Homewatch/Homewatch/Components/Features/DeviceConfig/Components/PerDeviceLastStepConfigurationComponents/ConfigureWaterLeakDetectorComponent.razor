@@ -1,0 +1,362 @@
+@using Homewatch.Contracts.Dtos.SecurityDtos
+@using Homewatch.Contracts.Dtos.WaterLeakDetectorDtos
+@implements IDisposable
+@inject IWaterLeakDetectorManagerService _waterLeakDetectorManagerService
+@inject IWaterLeakDetectorConfigurationService _waterLeakDetectorConfigurationService
+@inject IWaterLeakCommandDispatcher _waterLeakCommandDispatcher
+@inject IAdminAuthorizationGuard _adminAuthorizationGuard
+
+<MudText Typo="Typo.h4" Class="mb-3">Configure device</MudText>
+
+<MudGrid Spacing="4">
+    <MudItem xs="12" md="5">
+        <div class="water-leak-panel">
+            <MudText Typo="Typo.subtitle1" Color="Color.Primary" Class="mb-3">
+                Device Status
+            </MudText>
+
+            <div class="water-leak-status" style="background-color: @GetStatusDisplayColor();">
+                <div class="water-leak-status-icon">
+                    <MudIcon Icon="@Icons.Material.Filled.WaterDrop" Style="font-size: 2.5rem;" />
+                </div>
+                <MudText Typo="Typo.h6" Class="water-leak-status-text">@GetStatusDisplayDescription()</MudText>
+                <MudTooltip Placement="Placement.Bottom">
+                    <ChildContent>
+                        <div class="water-leak-last-report">
+                            <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+                            <MudText Typo="Typo.caption">
+                                @(HasTelemetry() ? $"Last report {MiscUtilities.TimeElapsedUntilNowInWords(_latestWaterLeakData.LoggedTimeUTC)}" : "Waiting for the first report")
+                            </MudText>
+                        </div>
+                    </ChildContent>
+                    <TooltipContent>
+                        <MudText Typo="Typo.body2">Last time when the water leak detector sent telemetry to the server.</MudText>
+                        <MudText Typo="Typo.body2">The detector does not stay on all the time. It wakes when the rope gets wet,</MudText>
+                        <MudText Typo="Typo.body2">periodically on a timer, or when the button is pressed, and only then it sends the telemetry data.</MudText>
+                    </TooltipContent>
+                </MudTooltip>
+            </div>
+
+            <div class="water-leak-stats">
+                <MudTooltip Placement="Placement.Top" Inline="false">
+                    <ChildContent>
+                        <div class="water-leak-stat">
+                            <MudIcon Icon="@GetBatteryIcon()" Color="Color.Primary" />
+                            <div class="water-leak-stat-text">
+                                <MudText Typo="Typo.h6" Class="water-leak-stat-value">@_latestWaterLeakData.BatteryStateOfChargePercent.ToString("0.#") %</MudText>
+                                <MudText Typo="Typo.caption" Class="@(IsBatteryLow() ? "mud-warning-text" : "mud-text-secondary")">@GetBatteryCaption()</MudText>
+                                <MudProgressLinear Value="@_latestWaterLeakData.BatteryStateOfChargePercent"
+                                                   Color="@(IsBatteryLow() ? Color.Warning : Color.Success)"
+                                                   Rounded="true"
+                                                   Size="Size.Small"
+                                                   Class="mt-1" />
+                            </div>
+                        </div>
+                    </ChildContent>
+                    <TooltipContent>
+                        <MudText Typo="Typo.body2">Latest reported battery state of charge</MudText>
+                    </TooltipContent>
+                </MudTooltip>
+                <MudTooltip Placement="Placement.Top" Inline="false">
+                    <ChildContent>
+                        <div class="water-leak-stat">
+                            <MudIcon Icon="@(IsOvercharged() ? Icons.Material.Filled.BatteryAlert : Icons.Material.Filled.Bolt)" Color="@(IsOvercharged() ? Color.Error : Color.Primary)" />
+                            <div class="water-leak-stat-text">
+                                <MudText Typo="Typo.h6" Class="water-leak-stat-value" Color="@(IsOvercharged() ? Color.Error : Color.Inherit)">@_latestWaterLeakData.BatteryVoltage.ToString("0.###") V</MudText>
+                                <MudText Typo="Typo.caption" Class="@(IsOvercharged() ? "mud-error-text" : "mud-text-secondary")">@(IsOvercharged() ? "Overcharge" : "Battery Voltage")</MudText>
+                            </div>
+                        </div>
+                    </ChildContent>
+                    <TooltipContent>
+                        <MudText Typo="Typo.body2">Latest reported battery voltage</MudText>
+                        <MudText Typo="Typo.body2">Overcharge limit: @_configurationModel.MaximumVoltageOverchargeWarning.ToString("0.###") V</MudText>
+                    </TooltipContent>
+                </MudTooltip>
+                <MudTooltip Placement="Placement.Top" Inline="false">
+                    <ChildContent>
+                        <div class="water-leak-stat">
+                            <MudIcon Icon="@Icons.Material.Filled.ElectricalServices" Color="Color.Primary" />
+                            <div class="water-leak-stat-text">
+                                <MudText Typo="Typo.h6" Class="water-leak-stat-value">@_latestWaterLeakData.ChargeSenseVolts.ToString("0.###") V</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Charge Sense</MudText>
+                            </div>
+                        </div>
+                    </ChildContent>
+                    <TooltipContent>
+                        <MudText Typo="Typo.body2">Latest reported voltage between the 5v pin and gnd pin of the esp32 s3.</MudText>
+                        <MudText Typo="Typo.body2">When a charger is plugged, this voltage increases, allowing</MudText>
+                        <MudText Typo="Typo.body2">the charging to be detected</MudText>
+                    </TooltipContent>
+                </MudTooltip>
+                <MudTooltip Placement="Placement.Top" Inline="false">
+                    <ChildContent>
+                        <div class="water-leak-stat">
+                            <MudIcon Icon="@Icons.Material.Filled.RestartAlt" Color="Color.Primary" />
+                            <div class="water-leak-stat-text">
+                                <MudText Typo="Typo.h6" Class="water-leak-stat-value">@_latestWaterLeakData.BootCount</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Boot Count</MudText>
+                            </div>
+                        </div>
+                    </ChildContent>
+                    <TooltipContent>
+                        <MudText Typo="Typo.body2">Number of times the water leak detector (esp32 s3) </MudText>
+                        <MudText Typo="Typo.body2">has gone to deep sleep and then started back up again </MudText>
+                        <MudText Typo="Typo.body2">for checking the rope or reporting its current status</MudText>
+                    </TooltipContent>
+                </MudTooltip>
+                <MudTooltip Placement="Placement.Top" Inline="false">
+                    <ChildContent>
+                        <div class="water-leak-stat">
+                            <MudIcon Icon="@Icons.Material.Filled.Cable" Color="@(_latestWaterLeakData.IsLeakActive ? Color.Error : Color.Primary)" />
+                            <div class="water-leak-stat-text">
+                                <MudText Typo="Typo.h6" Class="water-leak-stat-value" Color="@(_latestWaterLeakData.IsLeakActive ? Color.Error : Color.Inherit)">@GetRopeResistanceText()</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Rope Resistance</MudText>
+                            </div>
+                        </div>
+                    </ChildContent>
+                    <TooltipContent>
+                        <MudText Typo="Typo.body2">Latest rope resistance, calculated by the device from the sense voltage.</MudText>
+                        <MudText Typo="Typo.body2">A dry rope reads as an open circuit, water brings it down to a few kiloohms.</MudText>
+                    </TooltipContent>
+                </MudTooltip>
+                <MudTooltip Placement="Placement.Top" Inline="false">
+                    <ChildContent>
+                        <div class="water-leak-stat">
+                            <MudIcon Icon="@Icons.Material.Filled.Sensors" Color="Color.Primary" />
+                            <div class="water-leak-stat-text">
+                                <MudText Typo="Typo.h6" Class="water-leak-stat-value">@(HasTelemetry() ? $"{_latestWaterLeakData.RopeSenseMillivolts} mV" : "-")</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">Rope Sense Voltage</MudText>
+                            </div>
+                        </div>
+                    </ChildContent>
+                    <TooltipContent>
+                        <MudText Typo="Typo.body2">Latest raw voltage measured on the rope sense pin.</MudText>
+                        <MudText Typo="Typo.body2">Close to 3300 mV means a dry rope, close to 0 mV means water on the rope.</MudText>
+                    </TooltipContent>
+                </MudTooltip>
+            </div>
+        </div>
+    </MudItem>
+
+    <MudItem xs="12" md="7">
+        <div class="water-leak-panel">
+            <MudText Typo="Typo.subtitle1" Color="Color.Primary" Class="mb-3">
+                Device Configuration
+            </MudText>
+
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="_configurationModel.DeviceName"
+                              @bind-Value:after="OnConfigurationChanged"
+                              Immediate="true"
+                              DebounceInterval="500"
+                              Variant="Variant.Outlined"
+                              For="()=>_configurationModel.DeviceName" />
+                <MudTextField @bind-Value="_configurationModel.MinimumBatteryStateOfChargeForAlert"
+                              @bind-Value:after="OnConfigurationChanged"
+                              Immediate="true"
+                              DebounceInterval="500"
+                              Variant="Variant.Outlined"
+                              Adornment="Adornment.End"
+                              AdornmentText="%"
+                              For="()=>_configurationModel.MinimumBatteryStateOfChargeForAlert" />
+                <MudTextField @bind-Value="_configurationModel.ChargeSenseVoltageThreshold"
+                              @bind-Value:after="OnConfigurationChanged"
+                              Immediate="true"
+                              DebounceInterval="500"
+                              Variant="Variant.Outlined"
+                              Adornment="Adornment.End"
+                              AdornmentText="V"
+                              HelperText="When this voltage threshold is exceeded, the water leak detector will be marked as charging"
+                              For="()=>_configurationModel.ChargeSenseVoltageThreshold" />
+                <MudTextField @bind-Value="_configurationModel.MaximumVoltageOverchargeWarning"
+                              @bind-Value:after="OnConfigurationChanged"
+                              Immediate="true"
+                              DebounceInterval="500"
+                              Variant="Variant.Outlined"
+                              Adornment="Adornment.End"
+                              AdornmentText="V"
+                              HelperText="If the onboard regulator fails, and the battery voltage exceeds this limit then a warning will be displayed"
+                              For="()=>_configurationModel.MaximumVoltageOverchargeWarning" />
+            </MudStack>
+        </div>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private WaterLeakDetectorPayloadDto _latestWaterLeakData = new();
+    private WaterLeakConfigurationModel _configurationModel = new();
+
+    [Parameter, EditorRequired]
+    public Guid WaterLeakDetectorId { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public EventCallback ModelChanged { get; set; }
+
+    [Parameter]
+    public bool LoadExistingConfiguration { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _configurationModel = await _waterLeakDetectorConfigurationService.GetWaterLeakConfigurationAsync(WaterLeakDetectorId);
+
+        var latestTelemetry = await _waterLeakDetectorManagerService.GetLatestTelemetryAsync(WaterLeakDetectorId);
+        if (latestTelemetry != null)
+        {
+            _latestWaterLeakData = latestTelemetry;
+        }
+
+        _waterLeakDetectorManagerService.OnNewTelemetryAdded += OnNewWaterLeakData;
+
+        await base.OnInitializedAsync();
+    }
+
+    public void Dispose()
+    {
+        _waterLeakDetectorManagerService.OnNewTelemetryAdded -= OnNewWaterLeakData;
+    }
+
+    private void OnNewWaterLeakData(WaterLeakDetectorPayloadDto data)
+    {
+        if (WaterLeakDetectorId != data.DeviceId)
+            return;
+
+        _latestWaterLeakData = data;
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private string GetStatusDisplayColor()
+    {
+        if (_latestWaterLeakData.IsLeakActive || IsOvercharged())
+        {
+            return "var(--mud-palette-error)";
+        }
+
+        if (IsBatteryLow())
+        {
+            return "var(--mud-palette-warning)";
+        }
+
+        if (!HasTelemetry() || IsBatteryCharging())
+        {
+            return "var(--mud-palette-primary)";
+        }
+
+        return "var(--mud-palette-success)";
+    }
+
+    private string GetStatusDisplayDescription()
+    {
+        if (!HasTelemetry())
+        {
+            return "Waiting for the water leak detector to report";
+        }
+
+        if (_latestWaterLeakData.IsLeakActive)
+        {
+            return "Water leak detected!";
+        }
+
+        if (IsOvercharged())
+        {
+            return "Overcharge! Disconnect the charger immediately";
+        }
+
+        if (IsBatteryLow())
+        {
+            return "Water leak detector needs charging";
+        }
+
+        return IsBatteryCharging() ? "Water leak detector is charging" : "No water detected";
+    }
+
+    private string GetBatteryCaption()
+    {
+        if (IsBatteryLow())
+        {
+            return "Low Battery";
+        }
+
+        return IsBatteryCharging() ? "Charging" : "Battery";
+    }
+
+    private string GetRopeResistanceText()
+    {
+        if (!HasTelemetry())
+        {
+            return "-";
+        }
+
+        if (_latestWaterLeakData.RopeResistanceKiloohms is not int kiloohms)
+        {
+            return "Open";
+        }
+
+        return kiloohms >= 1000 ? $"{kiloohms / 1000.0:0.##} MΩ" : $"{kiloohms} kΩ";
+    }
+
+    private bool HasTelemetry()
+    {
+        return _latestWaterLeakData.LoggedTimeUTC != default;
+    }
+
+    private bool IsBatteryLow()
+    {
+        return HasTelemetry()
+            && !_latestWaterLeakData.IsCharging
+            && _latestWaterLeakData.BatteryStateOfChargePercent <= _configurationModel.MinimumBatteryStateOfChargeForAlert;
+    }
+
+    private bool IsBatteryCharging()
+    {
+        return HasTelemetry()
+            && _latestWaterLeakData.IsCharging
+            && _latestWaterLeakData.BatteryStateOfChargePercent < 100;
+    }
+
+    private bool IsOvercharged()
+    {
+        return HasTelemetry() && _latestWaterLeakData.BatteryVoltage > _configurationModel.MaximumVoltageOverchargeWarning;
+    }
+
+    private string GetBatteryIcon()
+    {
+        if (_latestWaterLeakData.IsCharging)
+        {
+            return Icons.Material.Filled.BatteryChargingFull;
+        }
+
+        return _latestWaterLeakData.BatteryStateOfChargePercent switch
+        {
+            >= 90 => Icons.Material.Filled.BatteryFull,
+            >= 75 => Icons.Material.Filled.Battery6Bar,
+            >= 60 => Icons.Material.Filled.Battery5Bar,
+            >= 45 => Icons.Material.Filled.Battery4Bar,
+            >= 30 => Icons.Material.Filled.Battery3Bar,
+            >= 15 => Icons.Material.Filled.Battery2Bar,
+            >= 5 => Icons.Material.Filled.Battery1Bar,
+            _ => Icons.Material.Filled.Battery0Bar
+        };
+    }
+
+    private async Task OnConfigurationChanged()
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        if (!await _waterLeakDetectorConfigurationService.UpdateConfigurationAsync(_configurationModel))
+        {
+            return;
+        }
+
+        _waterLeakCommandDispatcher.TryEnqueueConfig(WaterLeakDetectorId, new DeviceEspConfigDto()
+        {
+            ConfigurationPropertyName = nameof(WaterLeakAvailableConfigsToEdit.ChargeSense),
+            Value = _configurationModel.ChargeSenseVoltageThreshold
+        });
+
+        await ModelChanged.InvokeAsync();
+    }
+}

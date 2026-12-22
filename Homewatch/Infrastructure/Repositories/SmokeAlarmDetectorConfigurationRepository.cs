@@ -40,6 +40,7 @@ namespace Homewatch.Infrastructure.Repositories
             var dbContext = await _dbContextFactory.CreateDbContextAsync();
 
             var result = await dbContext.SmokeAlarmDetectorConfigurations
+                 .Where(x => x.DeviceId == deviceId)
                  .ExecuteUpdateAsync(x => x.SetProperty(y => y.MinBatterySOCForAlert, configuration.MinBatterySOCForAlert)
                  .SetProperty(y => y.ChargeSenseVoltageThreashold, configuration.ChargeSenseVoltageThreashold)
                  .SetProperty(y => y.MaxVoltageOverchargeWarning, configuration.MaxVoltageOverchargeWarning));

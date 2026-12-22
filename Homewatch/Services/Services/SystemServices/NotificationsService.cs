@@ -96,6 +96,24 @@ namespace Homewatch.Core.Services.SystemServices
             _ = _emailNotificationService.SendNotificationAsync(notificationDto, usersToSendNotificationTo);
         }
 
+        public async Task DismissAllNotificationsOnTopicAsync(CreateNotificationDto notificationToDismiss)
+        {
+            var relativeRedirectUrl = RelativeRedirectUrlValidator.Normalize(notificationToDismiss.RelativeRedirectUrl);
+
+            var topic = GenerateNotificationTopic(notificationToDismiss.Name, notificationToDismiss.Description, relativeRedirectUrl);
+
+            var usersToNotify = await _userNotificationRepository.GetUsersWithActiveNotificationByTopicAsync(topic);
+
+            if (usersToNotify.Count == 0)
+            {
+                return;
+            }
+
+            await _userNotificationRepository.DismissNotificationsByTopicAsync(topic);
+
+            NotifyDismissed(notificationToDismiss.NotificationType, usersToNotify);
+        }
+
         public async Task<Dictionary<NotificationType, int>> GetActiveNotificationCountsAsync(Guid userId)
         {
             return await _userNotificationRepository.GetActiveNotificationCountsAsync(userId);
@@ -124,22 +142,22 @@ namespace Homewatch.Core.Services.SystemServices
                 return;
             }
 
-            NotifyDismissed(userId, notificationType.Value);
+            NotifyDismissed(notificationType.Value, userId);
         }
 
         public async Task DismissAllNotificationsAsync(Guid userId, NotificationType notificationType)
         {
             if (await _userNotificationRepository.DismissAllNotificationsAsync(userId, notificationType) > 0)
             {
-                NotifyDismissed(userId, notificationType);
+                NotifyDismissed(notificationType, userId);
             }
         }
 
-        private void NotifyDismissed(Guid userId, NotificationType notificationType)
+        private void NotifyDismissed(NotificationType notificationType, params List<Guid> userIds)
         {
             NotifyNotificationsChanged(new NotificationsChangedDto
             {
-                UserIds = [userId],
+                UserIds = userIds,
                 NotificationType = notificationType,
                 IsNewNotification = false
             });

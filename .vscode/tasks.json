@@ -118,6 +118,35 @@
       }
     },
     {
+      "label": "Set up IntelliSense: WaterLeakDetector",
+      "detail": "Installs dependencies and writes compile_commands.json for WaterLeakDetector.",
+      "type": "process",
+      "command": "${userHome}/.platformio/penv/bin/pio",
+      "args": [
+        "run",
+        "-t",
+        "compiledb"
+      ],
+      "windows": {
+        "command": "${userHome}/.platformio/penv/Scripts/pio.exe"
+      },
+      "linux": {
+        "command": "${userHome}/.platformio/penv/bin/pio"
+      },
+      "osx": {
+        "command": "${userHome}/.platformio/penv/bin/pio"
+      },
+      "options": {
+        "cwd": "${workspaceFolder}/firmware/WaterLeakDetector"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared",
+        "close": true
+      }
+    },
+    {
       "label": "Set up IntelliSense (all firmware)",
       "detail": "Runs on folder open. Prepares clangd for every firmware project. Run CertGenerator once as well; it is deliberately not automated because it rewrites secrets.h.",
       "dependsOrder": "sequence",
@@ -125,7 +154,8 @@
         "Set up IntelliSense: AutoVent",
         "Set up IntelliSense: ESP_32_Cam_Firmware",
         "Set up IntelliSense: NewDeviceExample",
-        "Set up IntelliSense: SmokeAlarmDetector"
+        "Set up IntelliSense: SmokeAlarmDetector",
+        "Set up IntelliSense: WaterLeakDetector"
       ],
       "problemMatcher": [],
       "runOptions": {

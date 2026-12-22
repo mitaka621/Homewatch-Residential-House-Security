@@ -51,5 +51,7 @@ namespace Homewatch.Infrastructure.Data.Entities
         public CameraConfiguration? CameraConfiguration { get; set; }
 
         public List<SmokeAlarmTelemetry>? SmokeAlarmTelemetries { get; set; }
+
+        public List<WaterLeakTelemetry>? WaterLeakTelemetries { get; set; }
     }
 }

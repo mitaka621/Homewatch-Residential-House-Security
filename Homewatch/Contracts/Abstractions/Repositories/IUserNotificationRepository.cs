@@ -18,5 +18,7 @@ namespace Homewatch.Contracts.Abstractions.Repositories
         Task<NotificationType?> DismissNotificationAsync(Guid userId, Guid notificationId);
 
         Task<int> DismissAllNotificationsAsync(Guid userId, NotificationType notificationType);
+
+        Task<int> DismissNotificationsByTopicAsync(byte[] topic);
     }
 }

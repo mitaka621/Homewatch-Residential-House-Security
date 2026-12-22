@@ -85,6 +85,11 @@ namespace Homewatch.Extensions
             services.AddSingleton<ISmokeAlarmDetectorConfigurationService, SmokeAlarmDetectorConfigurationService>();
             services.AddSingleton<ICameraRepository, CameraRepository>();
             services.AddSingleton<ISmokeAlarmRepository, SmokeAlarmRepository>();
+            services.AddSingleton<IWaterLeakDetectorConfigurationRepository, WaterLeakDetectorConfigurationRepository>();
+            services.AddSingleton<IWaterLeakDetectorManagerService, WaterLeakDetectorManagerService>();
+            services.AddSingleton<IWaterLeakTelemetryRepository, WaterLeakTelemetryRepository>();
+            services.AddSingleton<IWaterLeakDetectorConfigurationService, WaterLeakDetectorConfigurationService>();
+            services.AddSingleton<IWaterLeakDetectorRepository, WaterLeakDetectorRepository>();
             services.AddSingleton<ISecureHandshake, SecureHandshake>();
             services.AddSingleton<IRemoteStorageTargetRepository, RemoteStorageTargetRepository>();
             services.AddSingleton<ISmbConnectionService, SmbConnectionService>();
@@ -105,10 +110,13 @@ namespace Homewatch.Extensions
 
             services.AddSingleton<CameraSessionHandler>();
             services.AddSingleton<SmokeAlarmSessionHandler>();
+            services.AddSingleton<WaterLeakSessionHandler>();
             services.AddSingleton<IDeviceSessionHandler>(sp => sp.GetRequiredService<CameraSessionHandler>());
             services.AddSingleton<IDeviceSessionHandler>(sp => sp.GetRequiredService<SmokeAlarmSessionHandler>());
+            services.AddSingleton<IDeviceSessionHandler>(sp => sp.GetRequiredService<WaterLeakSessionHandler>());
             services.AddSingleton<ICameraCommandDispatcher>(sp => sp.GetRequiredService<CameraSessionHandler>());
             services.AddSingleton<ISmokeAlarmCommandDispatcher>(sp => sp.GetRequiredService<SmokeAlarmSessionHandler>());
+            services.AddSingleton<IWaterLeakCommandDispatcher>(sp => sp.GetRequiredService<WaterLeakSessionHandler>());
 
             services.AddSingleton<CameraSecurityCoordinator>();
             services.AddSingleton<ICameraSecurityCoordinator>(sp => sp.GetRequiredService<CameraSecurityCoordinator>());

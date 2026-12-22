@@ -96,6 +96,15 @@ namespace Homewatch.Infrastructure.Repositories
                 .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.IsDismissed, true));
         }
 
+        public async Task<int> DismissNotificationsByTopicAsync(byte[] topic)
+        {
+            await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+
+            return await dbContext.NotificationsUsers
+                .Where(x => !x.IsDismissed && x.Notication.TopicIdentifier == topic)
+                .ExecuteUpdateAsync(x => x.SetProperty(y => y.IsDismissed, true));
+        }
+
         private IQueryable<NotificationDto> QueryUserNotifications(
             HomewatchDBContext dbContext,
             Guid userId,

@@ -14,6 +14,7 @@ dependency finder only compiles the ones a project actually includes.
 | `WiFiManager` | Station-mode connect and reconnect |
 | `LedIndicators` | RGB state indicator and single-colour status LED |
 | `Buzzer` | Pulsed alarm buzzer |
+| `BatteryGauge` | Single cell lithium battery voltage, percentage and charge sense with a switched divider |
 
 ## Adding a new device project
 
@@ -65,7 +66,7 @@ private key. Prefer an S3 unless you are reusing existing hardware.
 
 `DEBUG_ON`, `DEBUG_PRINT`, `NVS_NAMESPACE`, `DOMAIN_TAG`, `ServerHttpsPort`, the
 `PROVISION_AP_*` group, the `DATA_CHANNEL_*` group, `RGB_LED_*`,
-`STATUS_LED_*`, and `BUZZER_*`.
+`STATUS_LED_*`, `BUZZER_*`, `BATTERY_*` and `CHARGE_SENSE_*`.
 
 `DATA_CHANNEL_DOMAIN_TAG` and `DATA_CHANNEL_HKDF_INFO` are part of the handshake
 and must match the server. Do not change their values per device.

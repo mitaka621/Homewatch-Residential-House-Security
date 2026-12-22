@@ -7,6 +7,9 @@
     case DeviceTypeCategories.SmokeAlarm:
         <ConfigureSmokeAlarmDetectorComponent SmokeAlarmId="model.DeviceId ?? Guid.Empty" ModelChanged="StateHasChanged" />
         break;
+    case DeviceTypeCategories.WaterLeak:
+        <ConfigureWaterLeakDetectorComponent WaterLeakDetectorId="model.DeviceId ?? Guid.Empty" ModelChanged="StateHasChanged" />
+        break;
 
     default:
         <MudText>Device Configuration component not implemented for this device type.</MudText>

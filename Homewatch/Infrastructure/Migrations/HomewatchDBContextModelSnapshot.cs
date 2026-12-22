@@ -818,6 +818,73 @@ namespace Homewatch.Infrastructure.Migrations
                     b.ToTable("VideoChunkReplications");
                 });
 
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.WaterLeakDetectorConfiguration", b =>
+                {
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double>("ChargeSenseVoltageThreashold")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaxVoltageOverchargeWarning")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MinBatterySOCForAlert")
+                        .HasColumnType("float");
+
+                    b.HasKey("DeviceId");
+
+                    b.ToTable("WaterLeakDetectorConfigurations");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.WaterLeakTelemetry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double>("BatteryStateOfChargePercent")
+                        .HasColumnType("float");
+
+                    b.Property<double>("BatteryVoltage")
+                        .HasColumnType("float");
+
+                    b.Property<int>("BootCount")
+                        .HasColumnType("int");
+
+                    b.Property<double>("ChargeSenseVolts")
+                        .HasColumnType("float");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Event")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsCharging")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsLeakActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("LoggedTimeUTC")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RopeResistanceKiloohms")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RopeSenseMillivolts")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId");
+
+                    b.HasIndex("LoggedTimeUTC");
+
+                    b.ToTable("WaterLeakTelemetry");
+                });
+
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.CameraConfiguration", b =>
                 {
                     b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
@@ -1007,6 +1074,28 @@ namespace Homewatch.Infrastructure.Migrations
                     b.Navigation("VideoChunk");
                 });
 
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.WaterLeakDetectorConfiguration", b =>
+                {
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.WaterLeakTelemetry", b =>
+                {
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
+                        .WithMany("WaterLeakTelemetries")
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.Device", b =>
                 {
                     b.Navigation("CameraConfiguration");
@@ -1014,6 +1103,8 @@ namespace Homewatch.Infrastructure.Migrations
                     b.Navigation("PreprovisionAttempts");
 
                     b.Navigation("SmokeAlarmTelemetries");
+
+                    b.Navigation("WaterLeakTelemetries");
                 });
 
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.Notification", b =>

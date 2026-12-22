@@ -1,7 +1,7 @@
 {
   "name": "Buzzer",
   "version": "1.0.0",
-  "description": "Pulsed alarm buzzer driver.",
+  "description": "Constant tone alarm buzzer driver.",
   "frameworks": "arduino",
   "platforms": "espressif32"
 }

@@ -137,7 +137,15 @@ static void handleResetButton()
 
 static void enterState(AppState next)
 {
+  if (!DEBUG_ON && _state==STATE_AP_PROVISIONING)
+  {
+    led_indicator::setState(led_indicator::State::OFF);
+    led_indicator::tick();
+    _state = next;
+    return;
+  }
   _state = next;
+
   status_led::setMode(next == STATE_AP_PROVISIONING ? status_led::BLINKING : status_led::OFF);
   switch (next)
   {

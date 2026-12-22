@@ -9,5 +9,8 @@ namespace Homewatch.Contracts.Enums
 
         [Display(Name = "Smoke Alarm")]
         SmokeAlarm,
+
+        [Display(Name = "Water Leak")]
+        WaterLeak,
     }
 }

@@ -8,6 +8,8 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         Task PushNotificationToAllUsersAsync(CreateNotificationDto notification);
 
+        Task DismissAllNotificationsOnTopicAsync(CreateNotificationDto notificationToDismiss);
+
         Task<Dictionary<NotificationType, int>> GetActiveNotificationCountsAsync(Guid userId);
 
         Task<List<NotificationDto>> GetActiveNotificationsAsync(Guid userId, NotificationType notificationType);
