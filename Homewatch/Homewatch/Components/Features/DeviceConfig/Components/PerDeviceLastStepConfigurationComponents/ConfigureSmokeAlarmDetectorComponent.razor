@@ -1,8 +1,6 @@
-﻿@using Homewatch.Contracts.Dtos.SecurityDtos
 @using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos
 @inject ISmokeAlarmDetectorManagerService _smokeAlarmDetectorManagerService;
 @inject ISmokeAlarmDetectorConfigurationService _smokeAlarmDetectorConfigurationService;
-@inject ISmokeAlarmCommandDispatcher _smokeAlarmCommandDispatcher;
 @inject IAdminAuthorizationGuard _adminAuthorizationGuard
 
 <MudText Typo="Typo.h4" Class="mb-3">Configure device</MudText>
@@ -24,7 +22,7 @@
                         <div class="smoke-alarm-last-report">
                             <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
                             <MudText Typo="Typo.caption">
-                                Last report @MiscUtilities.TimeElapsedUntilNowInWords(_latestSmokeAlarmData.LoggedTimeUTC)
+                                Last report <ElapsedTime StartTimeUTC="_latestSmokeAlarmData.LoggedTimeUTC" />
                             </MudText>
                         </div>
                     </ChildContent>
@@ -297,15 +295,6 @@
             return;
         }
 
-        if(!await _smokeAlarmDetectorConfigurationService.UpdateConfigurationAsync(_configurationModel))
-        {
-            return;
-        }
-
-        _smokeAlarmCommandDispatcher.TryEnqueueConfig(SmokeAlarmId, new DeviceEspConfigDto()
-        {
-            ConfigurationPropertyName = nameof(SmokeAlarmAvailibleConfigsToEdit.ChargeSense),
-            Value = _configurationModel.ChargeSenseVoltageThreashold
-        });
+        await _smokeAlarmDetectorConfigurationService.UpdateConfigurationAsync(_configurationModel);
     }
 }

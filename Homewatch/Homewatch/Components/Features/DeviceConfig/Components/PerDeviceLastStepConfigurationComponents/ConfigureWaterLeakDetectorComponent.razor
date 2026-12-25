@@ -3,7 +3,6 @@
 @implements IDisposable
 @inject IWaterLeakDetectorManagerService _waterLeakDetectorManagerService
 @inject IWaterLeakDetectorConfigurationService _waterLeakDetectorConfigurationService
-@inject IWaterLeakCommandDispatcher _waterLeakCommandDispatcher
 @inject IAdminAuthorizationGuard _adminAuthorizationGuard
 
 <MudText Typo="Typo.h4" Class="mb-3">Configure device</MudText>
@@ -25,7 +24,14 @@
                         <div class="water-leak-last-report">
                             <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
                             <MudText Typo="Typo.caption">
-                                @(HasTelemetry() ? $"Last report {MiscUtilities.TimeElapsedUntilNowInWords(_latestWaterLeakData.LoggedTimeUTC)}" : "Waiting for the first report")
+                                @if (HasTelemetry())
+                                {
+                                    <text>Last report <ElapsedTime StartTimeUTC="_latestWaterLeakData.LoggedTimeUTC" /></text>
+                                }
+                                else
+                                {
+                                    <text>Waiting for the first report</text>
+                                }
                             </MudText>
                         </div>
                     </ChildContent>
@@ -350,12 +356,6 @@
         {
             return;
         }
-
-        _waterLeakCommandDispatcher.TryEnqueueConfig(WaterLeakDetectorId, new DeviceEspConfigDto()
-        {
-            ConfigurationPropertyName = nameof(WaterLeakAvailableConfigsToEdit.ChargeSense),
-            Value = _configurationModel.ChargeSenseVoltageThreshold
-        });
 
         await ModelChanged.InvokeAsync();
     }

@@ -1,0 +1,88 @@
+.environment-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 24px;
+    border-radius: 16px;
+    color: #fff;
+    background: var(--status-color);
+    transition: background-color 0.3s ease;
+}
+
+.environment-status-text {
+    flex: 1 1 240px;
+}
+
+.environment-status-neutral {
+    --status-color: #55556b;
+}
+
+.environment-status-good {
+    --status-color: #1c7a40;
+}
+
+.environment-status-moderate {
+    --status-color: #806300;
+}
+
+.environment-status-poor {
+    --status-color: #a34e00;
+}
+
+.environment-status-bad {
+    --status-color: #b3262f;
+}
+
+.environment-layout {
+    display: grid;
+    gap: 16px;
+}
+
+.environment-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, 40%)), 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.environment-card-wide {
+    grid-column: 1 / -1;
+}
+
+.environment-device {
+    display: grid;
+    gap: 10px;
+}
+
+@media (min-width: 960px) {
+    .environment-layout {
+        grid-template-columns: minmax(0, 1fr) clamp(340px, 26%, 464px);
+        height: calc(100dvh - 224px);
+        min-height: 360px;
+    }
+
+    .environment-dashboard,
+    .environment-panel {
+        overflow-y: auto;
+    }
+
+    .environment-dashboard {
+        padding-right: 12px;
+    }
+}
+
+.environment-panel {
+    padding: 16px;
+    border-radius: 16px;
+    background: rgba(30, 30, 46, 0.6);
+    border: 1px solid rgba(119, 107, 231, 0.15);
+}
+
+.environment-fault {
+    color: var(--mud-palette-warning);
+}
+
+.environment-fault + .environment-fault {
+    margin-top: 6px;
+}

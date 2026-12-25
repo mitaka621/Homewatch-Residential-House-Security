@@ -7,8 +7,15 @@ namespace Homewatch.Contracts.Abstractions.Services
     {
         DeviceTypeCategories DeviceCategory { get; }
 
-        Task RunRecieveLoopAsync(ISecureChannel secureChannel, DeviceStreamingHandshakeDto device, CancellationToken cancellationToken);
+        TimeSpan ReportTimeout { get; }
 
-        Task RunSendLoopAsync(ISecureChannel secureChannel, DeviceStreamingHandshakeDto device, CancellationToken cancellationToken);
+        bool SupportsAlarm { get; }
+
+        Task OnConnectedAsync(DeviceStreamingHandshakeDto device);
+
+        //returns false when the device has nothing more to report, so the connection can be closed
+        Task<bool> HandleReportAsync(DeviceStreamingHandshakeDto device, byte[] report);
+
+        Task OnDisconnectedAsync(DeviceStreamingHandshakeDto device, bool isSessionExpired);
     }
 }

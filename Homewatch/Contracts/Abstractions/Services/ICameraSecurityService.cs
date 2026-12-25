@@ -10,10 +10,6 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         Task SetMovementThresholdsAsync(Guid cameraId, double movementThresholdOffset, double rotationThresholdOffset);
 
-        Task TriggerAsync(Guid cameraId);
-
-        Task ResetAsync(Guid cameraId);
-
         Task RefreshThresholdsAsync();
 
         CameraSecurityStatusDto GetStatus(Guid cameraId);

@@ -43,6 +43,10 @@ namespace Homewatch.Infrastructure.Data
 
         public DbSet<WaterLeakDetectorConfiguration> WaterLeakDetectorConfigurations { get; set; }
 
+        public DbSet<EnvironmentTelemetry> EnvironmentTelemetry { get; set; }
+
+        public DbSet<EnvironmentSensorConfiguration> EnvironmentSensorConfigurations { get; set; }
+
         public DbSet<RemoteStorageTarget> RemoteStorageTargets { get; set; }
 
         public DbSet<VideoChunkReplication> VideoChunkReplications { get; set; }

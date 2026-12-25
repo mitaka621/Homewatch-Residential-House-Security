@@ -1,14 +1,14 @@
-﻿namespace Homewatch.Contracts.Abstractions.Services
+namespace Homewatch.Contracts.Abstractions.Services
 {
     public interface IActiveCameraConnections
     {
-        CancellationToken Register(Guid cameraId, CancellationToken linkedTo);
+        Guid Register(Guid cameraId);
 
         bool IsCameraActive(Guid cameraId);
 
-        bool TryDisconnect(Guid cameraId);
+        bool TryRemove(Guid cameraId);
 
-        bool TryDisconnect(Guid cameraId, CancellationToken sessionToken);
+        bool TryRemove(Guid cameraId, Guid sessionId);
 
         int TotalActiveCameraConnevtions();
     }

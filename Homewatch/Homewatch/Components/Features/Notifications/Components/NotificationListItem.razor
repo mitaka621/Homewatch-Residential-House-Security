@@ -14,7 +14,7 @@
                 <span class="header-menu-card-meta">@GetRelativeTime()</span>
             </MudTooltip>
         </div>
-        <div class="header-menu-card-text">@Notification.Description</div>
+        <div class="header-menu-card-text header-menu-card-text-multiline">@Notification.Description</div>
         @if (CanOpen || OnDismiss.HasDelegate)
         {
             <div class="header-menu-card-actions">

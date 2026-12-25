@@ -13,17 +13,20 @@ namespace Homewatch.Core.BackgroundServices
         private readonly ILogger<SecureTcpServer> _logger;
         private readonly ISecureHandshake _secureHandshake;
         private readonly IReadOnlyDictionary<DeviceTypeCategories, IDeviceSessionHandler> _deviceSessionHandlers;
+        private readonly IDeviceSessionRunner _deviceSessionRunner;
         private readonly int _port;
 
         public SecureTcpServer(
             ILogger<SecureTcpServer> logger,
             IConfiguration configuration,
             ISecureHandshake secureHandshake,
-            IEnumerable<IDeviceSessionHandler> deviceSessionHandlers)
+            IEnumerable<IDeviceSessionHandler> deviceSessionHandlers,
+            IDeviceSessionRunner deviceSessionRunner)
         {
             _logger = logger;
             _secureHandshake = secureHandshake;
             _deviceSessionHandlers = deviceSessionHandlers.ToDictionary(handler => handler.DeviceCategory);
+            _deviceSessionRunner = deviceSessionRunner;
 
             _port = int.Parse(configuration.GetSection("TCPServerConfig")["Port"]
                 ?? throw new ArgumentNullException("TCP server port not configured"));
@@ -86,22 +89,7 @@ namespace Homewatch.Core.BackgroundServices
                     return;
                 }
 
-                using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-
-                var receiveLoop = deviceSessionHandler.RunRecieveLoopAsync(secureChannel, device, sessionCts.Token);
-                var sendLoop = deviceSessionHandler.RunSendLoopAsync(secureChannel, device, sessionCts.Token);
-
-                try
-                {
-                    await Task.WhenAny(receiveLoop, sendLoop);
-                }
-                finally
-                {
-                    await sessionCts.CancelAsync();
-                    await Task.WhenAll(
-                        receiveLoop,
-                        sendLoop);
-                }
+                await _deviceSessionRunner.RunAsync(deviceSessionHandler, secureChannel, device, cancellationToken);
             }
             catch (Exception ex)
             {

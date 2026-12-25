@@ -5,10 +5,13 @@
 
 namespace
 {
+  bool _sensePinCharged = false;
+
   void StopDriving()
   {
     digitalWrite(ROPE_EXCITE_PIN, LOW);
     digitalWrite(ROPE_RETURN_PIN, LOW);
+    _sensePinCharged = false;
   }
 
   void HoldDrivePins()
@@ -66,6 +69,7 @@ namespace rope_sensor
     rtc_gpio_hold_dis((gpio_num_t)ROPE_SENSE_PIN);
     rtc_gpio_deinit((gpio_num_t)ROPE_SENSE_PIN);
     pinMode(ROPE_SENSE_PIN, INPUT);
+    _sensePinCharged = armed;
 
     analogReadResolution(12);
   }
@@ -111,15 +115,15 @@ namespace rope_sensor
     digitalWrite(ROPE_EXCITE_PIN, HIGH);
     pinMode(ROPE_SENSE_PIN, INPUT);
 
-    // The wake is level triggered, so sleeping before the filter capacitor has
-    // charged past the high threshold would wake the chip straight away.
-    const uint32_t chargeStart = millis();
-    bool dry = digitalRead(ROPE_SENSE_PIN) == HIGH;
-    while (!dry && (millis() - chargeStart) < ROPE_SETTLE_MS)
+    // The wake is level triggered, so sleeping while the filter capacitor is only
+    // just past the high threshold lets the smallest dip wake the chip again.
+    if (!_sensePinCharged)
     {
-      delay(5);
-      dry = digitalRead(ROPE_SENSE_PIN) == HIGH;
+      delay(ROPE_SETTLE_MS);
+      _sensePinCharged = true;
     }
+
+    const bool dry = digitalRead(ROPE_SENSE_PIN) == HIGH;
 
     rtc_gpio_pullup_dis((gpio_num_t)ROPE_SENSE_PIN);
     rtc_gpio_pulldown_dis((gpio_num_t)ROPE_SENSE_PIN);

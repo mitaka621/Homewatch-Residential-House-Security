@@ -5,86 +5,54 @@ using Homewatch.Contracts.Dtos.SecurityDtos;
 using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos;
 using Homewatch.Contracts.Enums;
 using Homewatch.Contracts.Exceptions;
-using Homewatch.Core.Utilities;
 using Microsoft.Extensions.Logging;
 using System.Buffers.Binary;
-using System.Collections.Concurrent;
-using System.Security.Cryptography;
-using System.Threading.Channels;
 
 namespace Homewatch.Core.Services.DeviceSessionHandlers
 {
-    public class SmokeAlarmSessionHandler : IDeviceSessionHandler, ISmokeAlarmCommandDispatcher
+    public class SmokeAlarmSessionHandler : IDeviceSessionHandler
     {
         private const int _payloadLength = 15;
-        private const int _maxSessionDurationSeconds = 60;
+        private const int _reportTimeoutSeconds = 60;
 
-        private const double _chargeSenseThresholdToleranceVolts = 0.01;
+        //the device stores the threshold with two decimals
+        private const double _chargeSenseThresholdToleranceVolts = 0.006;
 
         private readonly ILogger<SmokeAlarmSessionHandler> _logger;
         private readonly ISmokeAlarmDetectorManagerService _smokeAlarmDetectorManagerService;
         private readonly ISmokeAlarmDetectorConfigurationRepository _smokeAlarmDetectorConfigurationRepository;
+        private readonly IDeviceCommandDispatcher _deviceCommandDispatcher;
 
-        private readonly ConcurrentDictionary<Guid, Channel<OutboundDeviceMessageDto>> _commandChannels = new();
-
-        public SmokeAlarmSessionHandler(ILogger<SmokeAlarmSessionHandler> logger, ISmokeAlarmDetectorManagerService smokeAlarmDetectorManagerService, ISmokeAlarmDetectorConfigurationRepository smokeAlarmDetectorConfigurationRepository)
+        public SmokeAlarmSessionHandler(ILogger<SmokeAlarmSessionHandler> logger, ISmokeAlarmDetectorManagerService smokeAlarmDetectorManagerService, ISmokeAlarmDetectorConfigurationRepository smokeAlarmDetectorConfigurationRepository, IDeviceCommandDispatcher deviceCommandDispatcher)
         {
             _logger = logger;
             _smokeAlarmDetectorManagerService = smokeAlarmDetectorManagerService;
             _smokeAlarmDetectorConfigurationRepository = smokeAlarmDetectorConfigurationRepository;
+            _deviceCommandDispatcher = deviceCommandDispatcher;
         }
 
         public DeviceTypeCategories DeviceCategory => DeviceTypeCategories.SmokeAlarm;
 
-        public async Task RunRecieveLoopAsync(ISecureChannel secureChannel, DeviceStreamingHandshakeDto device, CancellationToken cancellationToken)
+        public TimeSpan ReportTimeout => TimeSpan.FromSeconds(_reportTimeoutSeconds);
+
+        public bool SupportsAlarm => false;
+
+        public Task OnConnectedAsync(DeviceStreamingHandshakeDto device)
         {
-            using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            idleCts.CancelAfter(TimeSpan.FromSeconds(_maxSessionDurationSeconds));
+            return Task.CompletedTask;
+        }
 
-            var deviceConfig = await _smokeAlarmDetectorConfigurationRepository.GetSmokeAlarmConfigurationAsync(device.Id);
-
-            if (deviceConfig == null)
+        public async Task<bool> HandleReportAsync(DeviceStreamingHandshakeDto device, byte[] report)
+        {
+            if (report.Length < _payloadLength)
             {
-                _logger.LogCritical("Smoke alarm configuration not found. Terminating the connection. DeviceId: {DeviceId}", device.Id);
-                return;
-            }
-
-            byte[] plaintext;
-            try
-            {
-                plaintext = await secureChannel.ReceiveAsync(idleCts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    return;
-                }
-                _logger.LogWarning("Smoke Alarm {DeviceId}: idle timeout", device.Id);
-                return;
-            }
-            catch (SecureChannelProtocolException ex)
-            {
-                _logger.LogWarning("Smoke Alarm {DeviceId}: {Reason}", device.Id, ex.Message);
-                return;
-            }
-            catch (CryptographicException ex)
-            {
-                _logger.LogWarning(ex, "Smoke Alarm {DeviceId}: frame decryption failed", device.Id);
-                return;
-            }
-            catch (EndOfStreamException)
-            {
-                return;
+                throw new SecureChannelProtocolException($"Frame too small ({report.Length} bytes)");
             }
 
-            if (plaintext.Length < _payloadLength)
-            {
-                _logger.LogWarning("Smoke Alarm {DeviceId}: frame too small ({Length} bytes)", device.Id, plaintext.Length);
-                return;
-            }
+            var deviceConfig = await _smokeAlarmDetectorConfigurationRepository.GetSmokeAlarmConfigurationAsync(device.Id)
+                ?? throw new InvalidOperationException("Smoke alarm configuration not found");
 
-            var payloadByteArray = plaintext.AsSpan(0, _payloadLength);
+            var payloadByteArray = report.AsSpan(0, _payloadLength);
 
             var payload = new SmokeAlarmDetectorPayloadDto
             {
@@ -103,29 +71,19 @@ namespace Homewatch.Core.Services.DeviceSessionHandlers
 
             await _smokeAlarmDetectorManagerService.IngestAsync(payload, deviceConfig);
 
-            await EnqueueOutOfSyncConfigAsync(device.Id, payload, deviceConfig);
+            EnqueueOutOfSyncConfig(device.Id, payload, deviceConfig);
 
-            await SendQueuedCommandsAsync(secureChannel, device.Id, cancellationToken);
+            _deviceCommandDispatcher.TryEnqueueAcknowledgement(device.Id);
 
-            if (!DeviceSessionHelper.TryBuildPayload(new OutboundDeviceMessageDto { Command = DeviceCommand.PayloadAck, }, out var responsePayloadBytes))
-            {
-                _logger.LogError("Could not build smoke alarm response payload");
-            }
-
-            await secureChannel.SendAsync(responsePayloadBytes, cancellationToken);
+            return false;
         }
 
-        public Task RunSendLoopAsync(ISecureChannel secureChannel, DeviceStreamingHandshakeDto device, CancellationToken cancellationToken)
+        public Task OnDisconnectedAsync(DeviceStreamingHandshakeDto device, bool isSessionExpired)
         {
-            return Task.Delay(_maxSessionDurationSeconds * 1000);
+            return Task.CompletedTask;
         }
 
-        public bool TryEnqueueConfig(Guid deviceId, params List<DeviceEspConfigDto> config)
-        {
-            return GetOrCreateCommandChannel(deviceId).Writer.TryWrite(new OutboundDeviceMessageDto { Command = DeviceCommand.SaveNewConfig, Config = config });
-        }
-
-        private async Task EnqueueOutOfSyncConfigAsync(Guid deviceId, SmokeAlarmDetectorPayloadDto payload, SmokeAlarmConfigurationDto configuration)
+        private void EnqueueOutOfSyncConfig(Guid deviceId, SmokeAlarmDetectorPayloadDto payload, SmokeAlarmConfigurationDto configuration)
         {
             if (Math.Abs(configuration.ChargeSenseVoltageThreashold - payload.ChargeSenseVoltageThreashold) <= _chargeSenseThresholdToleranceVolts)
             {
@@ -135,52 +93,11 @@ namespace Homewatch.Core.Services.DeviceSessionHandlers
             _logger.LogInformation("Stream {DeviceId}: charge sense threshold out of sync, device is running {Reported} V but {Configured} V is configured, queueing a config push",
                 deviceId, payload.ChargeSenseVoltageThreashold, configuration.ChargeSenseVoltageThreashold);
 
-            TryEnqueueConfig(deviceId, new DeviceEspConfigDto
+            _deviceCommandDispatcher.TryEnqueueConfig(deviceId, new DeviceEspConfigDto
             {
                 ConfigurationPropertyName = nameof(SmokeAlarmAvailibleConfigsToEdit.ChargeSense),
                 Value = configuration.ChargeSenseVoltageThreashold,
             });
-        }
-
-        private Channel<OutboundDeviceMessageDto> GetOrCreateCommandChannel(Guid deviceId)
-        {
-            return _commandChannels.GetOrAdd(deviceId, _ => Channel.CreateBounded<OutboundDeviceMessageDto>(new BoundedChannelOptions(10)
-            {
-                FullMode = BoundedChannelFullMode.DropOldest,
-                SingleReader = false,
-                SingleWriter = false,
-            }));
-        }
-
-        private async Task SendQueuedCommandsAsync(ISecureChannel secureChannel, Guid deviceId, CancellationToken cancellationToken)
-        {
-            var channel = GetOrCreateCommandChannel(deviceId);
-
-            while (channel.Reader.TryRead(out var messageToSend))
-            {
-                if (!DeviceSessionHelper.TryBuildPayload(messageToSend, out var payload))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    await secureChannel.SendAsync(payload, cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    channel.Writer.TryWrite(messageToSend);
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Stream {DeviceId}: failed to send outbound message", deviceId);
-                    channel.Writer.TryWrite(messageToSend);
-                    return;
-                }
-
-                _logger.LogInformation("Stream {DeviceId}: sent command {Command}", deviceId, messageToSend);
-            }
         }
     }
 }

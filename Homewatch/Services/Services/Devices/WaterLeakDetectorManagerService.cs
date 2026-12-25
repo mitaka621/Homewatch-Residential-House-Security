@@ -96,8 +96,8 @@ namespace Homewatch.Core.Services.Devices
 
                 _ = _notificationService.PushNotificationToAllUsersAsync(new CreateNotificationDto()
                 {
-                    Name = $"Water leak detector low battery. Charge soon - {config.DeviceName}.",
-                    Description = $"The water leak detector's battery state of charge is {payload.BatteryStateOfChargePercent}%",
+                    Name = $"Low battery - {config.DeviceName}",
+                    Description = $"The water leak detector's battery state of charge is {payload.BatteryStateOfChargePercent}%. Charge it soon.",
                     Icon = Icons.Material.Filled.Battery0Bar,
                     IconColor = Color.Warning,
                     IsUnique = false,

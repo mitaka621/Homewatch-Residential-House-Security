@@ -111,7 +111,7 @@ namespace Homewatch.Core.Services.Devices
                 _ = _notificationService.PushNotificationToAllUsersAsync(new CreateNotificationDto()
                 {
                     Name = $"Smoke alarm detector low battery. Charge soon - {config.DeviceName}.",
-                    Description = $"The smoke alarm detector's battery state of charge is {payload.BatterySOCPercent}%",
+                    Description = $"The smoke alarm detector's battery state of charge is {payload.BatterySOCPercent}%. Charge it soon.",
                     Icon = Icons.Material.Filled.Battery0Bar,
                     IconColor = Color.Warning,
                     IsUnique = false,
@@ -127,7 +127,7 @@ namespace Homewatch.Core.Services.Devices
                 _ = _notificationService.PushNotificationToAllUsersAsync(new CreateNotificationDto()
                 {
                     Name = $"Overcharge warning for {config.DeviceName}",
-                    Description = $"IMMEDIATELY disconnect the device from the charger. Risk of fire and explosion. Battery cell coltage {payload.BatteryVoltage}V",
+                    Description = $"IMMEDIATELY disconnect the device from the charger. Risk of fire and explosion. Battery cell voltage {payload.BatteryVoltage}V",
                     Icon = Icons.Material.Filled.BatteryAlert,
                     IconColor = Color.Error,
                     NotificationType = NotificationType.System,

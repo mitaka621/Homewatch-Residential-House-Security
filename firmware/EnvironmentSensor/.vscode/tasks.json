@@ -1,0 +1,69 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "PlatformIO: build",
+      "detail": "Full firmware build.",
+      "type": "process",
+      "command": "${userHome}/.platformio/penv/bin/pio",
+      "args": [
+        "run"
+      ],
+      "windows": {
+        "command": "${userHome}/.platformio/penv/Scripts/pio.exe"
+      },
+      "linux": {
+        "command": "${userHome}/.platformio/penv/bin/pio"
+      },
+      "osx": {
+        "command": "${userHome}/.platformio/penv/bin/pio"
+      },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "PlatformIO: upload and monitor",
+      "detail": "Flash the board and open the serial monitor.",
+      "type": "process",
+      "command": "${userHome}/.platformio/penv/bin/pio",
+      "args": [
+        "run",
+        "-t",
+        "upload",
+        "-t",
+        "monitor"
+      ],
+      "windows": {
+        "command": "${userHome}/.platformio/penv/Scripts/pio.exe"
+      },
+      "linux": {
+        "command": "${userHome}/.platformio/penv/bin/pio"
+      },
+      "osx": {
+        "command": "${userHome}/.platformio/penv/bin/pio"
+      },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$gcc"
+      ],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    }
+  ]
+}

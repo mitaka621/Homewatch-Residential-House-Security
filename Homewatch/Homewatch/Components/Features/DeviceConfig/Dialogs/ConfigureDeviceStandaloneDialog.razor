@@ -18,6 +18,9 @@
                 case DeviceTypeCategories.WaterLeak:
                     <ConfigureWaterLeakDetectorComponent WaterLeakDetectorId="DeviceId" ModelChanged="StateHasChanged" LoadExistingConfiguration="true" />
                     break;
+                case DeviceTypeCategories.EnvironmentSensor:
+                    <ConfigureEnvironmentSensorComponent EnvironmentSensorId="DeviceId" />
+                    break;
                 default:
                 <MudText>Device type does not e exist</MudText>
                     break;
@@ -60,6 +63,11 @@
 
             MudDialog?.Cancel();
             return;
+        }
+
+        if (MudDialog != null && _deviceCategory == DeviceTypeCategories.EnvironmentSensor)
+        {
+            await MudDialog.SetOptionsAsync(MudDialog.Options with { MaxWidth = MaxWidth.ExtraLarge });
         }
 
         _isAuthorized = true;

@@ -1,0 +1,210 @@
+@using Homewatch.Contracts.Dtos.EnvironmentSensorDtos
+@using System.Globalization
+
+<div class="environment-section">
+    <div class="environment-section-header">
+        <MudIcon Icon="@Section.Icon" Color="Color.Primary" />
+        <MudText Typo="Typo.h6">@Section.Title</MudText>
+        @if (HasAlertSettings)
+        {
+            <MudIconButton Class="ml-auto"
+                           Icon="@(_isEditingAlerts ? Icons.Material.Filled.Close : Icons.Material.Filled.Settings)"
+                           Size="Size.Small"
+                           aria-label="@(_isEditingAlerts ? "Close notification settings" : "Notification settings")"
+                           OnClick="() => _isEditingAlerts = !_isEditingAlerts" />
+        }
+    </div>
+    @if (_isEditingAlerts)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+            You get a notification when the values stay outside the limits for about 5 minutes, and another one when they have been back to normal for as long.
+        </MudText>
+
+        <div class="environment-metrics">
+            @foreach (var metric in Section.Metrics.Where(x => x.AlertSettings != null))
+            {
+                var settings = metric.AlertSettings!;
+                var isEnabled = settings.GetIsEnabled(Configuration);
+
+                <div class="environment-alert-settings">
+                    <MudCheckBox T="bool" Value="isEnabled" ValueChanged="x => UpdateAsync(() => settings.SetIsEnabled(Configuration, x))" Color="Color.Primary" Dense="true" Label="@($"{metric.Name} notifications")" />
+                    @if (settings.GetMinimum != null && settings.SetMinimum != null)
+                    {
+                        <MudNumericField T="double" Label="Notify below" Value="settings.GetMinimum(Configuration)" ValueChanged="x => UpdateAsync(() => settings.SetMinimum(Configuration, x))" Disabled="!isEnabled" Step="settings.Step" HideSpinButtons="true" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentText="@metric.Unit" />
+                    }
+                    <MudNumericField T="double" Label="Notify above" Value="settings.GetMaximum(Configuration)" ValueChanged="x => UpdateAsync(() => settings.SetMaximum(Configuration, x))" Disabled="!isEnabled" Step="settings.Step" HideSpinButtons="true" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentText="@metric.Unit" />
+                </div>
+            }
+        </div>
+
+        @if (SensorSettings != null)
+        {
+            <MudText Typo="Typo.subtitle2" Class="mt-4 mb-3">Sensor settings</MudText>
+            <div class="environment-metrics">
+                @SensorSettings
+            </div>
+        }
+
+        @foreach (var error in ValidationErrors)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">Not saved. @error</MudAlert>
+        }
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@Section.Description</MudText>
+
+        <div class="environment-metrics">
+            @foreach (var metric in Section.Metrics)
+            {
+                var value = Telemetry == null ? null : metric.GetValue(Telemetry);
+                var band = metric.GetBand(Telemetry);
+
+                <div class="environment-metric">
+                    <div class="environment-metric-row">
+                        <div>
+                            @if (Section.Metrics.Count > 1)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@metric.Name</MudText>
+                            }
+                            <div class="environment-metric-value">
+                                @(value?.ToString(metric.Format) ?? "-") <span class="environment-metric-unit">@metric.Unit</span>
+                            </div>
+                        </div>
+                        <span class="environment-word @GetSeverityClass(band)">@(band?.Word ?? "No data")</span>
+                    </div>
+                    <div class="environment-scale" aria-hidden="true">
+                        @foreach (var scaleBand in metric.Bands)
+                        {
+                            <span class="environment-scale-part @GetSeverityClass(scaleBand)"></span>
+                        }
+                        @if (value != null)
+                        {
+                            <span class="environment-scale-marker" style="left: @GetMarkerPosition(metric, value.Value)"></span>
+                        }
+                    </div>
+                    @if (Section.Metrics.Count == 1 && band != null)
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-2">@band.Meaning</MudText>
+                    }
+                    @if (GetAlertText(metric) is string alertText)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@alertText</MudText>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (Section.RangeSource != null)
+        {
+            <details class="environment-ranges">
+                <summary>What the values mean</summary>
+                <MudSimpleTable Dense="true" Class="environment-ranges-table mt-2">
+                    @foreach (var metricsWithSameBands in Section.Metrics.GroupBy(x => x.Bands))
+                    {
+                        <tbody>
+                            <tr class="environment-ranges-header">
+                                <th scope="col">@string.Join(", ", metricsWithSameBands.Select(x => x.Name)) @GetUnitText(metricsWithSameBands.First())</th>
+                                <th scope="col">Rating</th>
+                                <th scope="col">What it means</th>
+                            </tr>
+                            @for (var i = 0; i < metricsWithSameBands.Key.Count; i++)
+                            {
+                                var tableBand = metricsWithSameBands.Key[i];
+                                <tr class="@(metricsWithSameBands.Any(x => x.GetBand(Telemetry) == tableBand) ? "environment-current-range" : null)">
+                                    <td class="environment-range-cell">@GetRangeText(metricsWithSameBands.Key, i)</td>
+                                    <td><span class="environment-word @GetSeverityClass(tableBand)">@tableBand.Word</span></td>
+                                    <td>@tableBand.Meaning</td>
+                                </tr>
+                            }
+                        </tbody>
+                    }
+                </MudSimpleTable>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@Section.RangeSource</MudText>
+            </details>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public EnvironmentMetricSection Section { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public EnvironmentSensorPayloadDto? Telemetry { get; set; }
+
+    [Parameter, EditorRequired]
+    public EnvironmentSensorConfigurationModel Configuration { get; set; } = default!;
+
+    [Parameter]
+    public IReadOnlyList<string> ValidationErrors { get; set; } = [];
+
+    [Parameter]
+    public RenderFragment? SensorSettings { get; set; }
+
+    [Parameter]
+    public EventCallback OnConfigurationChanged { get; set; }
+
+    private bool _isEditingAlerts;
+
+    private bool HasAlertSettings => Section.Metrics.Any(x => x.AlertSettings != null);
+
+    private async Task UpdateAsync(Action applyChange)
+    {
+        applyChange();
+        await OnConfigurationChanged.InvokeAsync();
+    }
+
+    private string GetSeverityClass(EnvironmentMetricBand? band)
+    {
+        return $"environment-{(band?.Severity ?? EnvironmentSeverity.Neutral).ToString().ToLowerInvariant()}";
+    }
+
+    private string GetMarkerPosition(EnvironmentMetric metric, double value)
+    {
+        var index = Math.Max(0, metric.Bands.Count(x => value >= x.From) - 1);
+
+        var from = metric.Bands[index].From;
+        var hasLimits = index < metric.Bands.Count - 1 && !double.IsInfinity(from);
+
+        var positionInBand = hasLimits ? (value - from) / (metric.Bands[index + 1].From - from) : 0.5;
+
+        return ((index + positionInBand) / metric.Bands.Count * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+    }
+
+    private string? GetAlertText(EnvironmentMetric metric)
+    {
+        var settings = metric.AlertSettings;
+
+        if (settings == null)
+        {
+            return null;
+        }
+
+        if (!settings.GetIsEnabled(Configuration))
+        {
+            return "Notifications are off";
+        }
+
+        var maximum = settings.GetMaximum(Configuration);
+
+        return settings.GetMinimum == null
+            ? $"Notifies above {maximum} {metric.Unit}"
+            : $"Notifies below {settings.GetMinimum(Configuration)} or above {maximum} {metric.Unit}";
+    }
+
+    private string GetUnitText(EnvironmentMetric metric)
+    {
+        return string.IsNullOrEmpty(metric.Unit) ? string.Empty : $"({metric.Unit})";
+    }
+
+    private string GetRangeText(IReadOnlyList<EnvironmentMetricBand> bands, int index)
+    {
+        if (index == bands.Count - 1)
+        {
+            return $"{bands[index].From} or more";
+        }
+
+        return index == 0 ? $"Below {bands[1].From}" : $"{bands[index].From} to {bands[index + 1].From}";
+    }
+}

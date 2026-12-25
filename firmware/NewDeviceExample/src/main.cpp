@@ -1,4 +1,5 @@
 #include "config.h"
+#include "alarm_command.h"
 #include "device_command.h"
 #include "led_indicator.h"
 #include "status_led.h"
@@ -73,21 +74,35 @@ static void applyNewConfig(const uint8_t *json, size_t len)
   DEBUG_PRINT(String("Config: label=") + label);
 }
 
+static void RunAlarmCommand(AlarmCommand command)
+{
+  switch (command)
+  {
+  case AlarmCommand::ResetSecurityAlarm:
+    DEBUG_PRINT("Command: reset security alarm");
+    buzzer::setActive(false);
+    break;
+  case AlarmCommand::TriggerSecurityAlarm:
+    DEBUG_PRINT("Command: trigger security alarm");
+    buzzer::setActive(true);
+    break;
+  default:
+    DEBUG_PRINT(String("Command: unknown device specific code ") + (int)command);
+    break;
+  }
+}
+
 static void handleCommand(DeviceCommand command, const uint8_t *payload, size_t payloadLen)
 {
   switch (command)
   {
-  case DeviceCommand::ResetSecurityAlarm:
-    DEBUG_PRINT("Command: reset security alarm");
-    buzzer::setActive(false);
-    break;
-  case DeviceCommand::ActivateBuzzerAlarm:
-    DEBUG_PRINT("Command: trigger security alarm");
-    buzzer::setActive(true);
-    break;
   case DeviceCommand::SaveNewConfig:
     DEBUG_PRINT("Command: save new config");
     applyNewConfig(payload, payloadLen);
+    break;
+  case DeviceCommand::RunDeviceSpecificCommand:
+    if (payloadLen > 0)
+      RunAlarmCommand((AlarmCommand)payload[0]);
     break;
   default:
     DEBUG_PRINT(String("Command: unknown code ") + (int)command);

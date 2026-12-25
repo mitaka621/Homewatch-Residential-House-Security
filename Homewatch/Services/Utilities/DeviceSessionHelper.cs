@@ -38,6 +38,18 @@ namespace Homewatch.Core.Utilities
                 return true;
             }
 
+            if (message.Command == DeviceCommand.RunDeviceSpecificCommand)
+            {
+                if (message.DeviceSpecificCommand == null)
+                {
+                    payload = Array.Empty<byte>();
+                    return false;
+                }
+
+                payload = new byte[] { _commandVersion, (byte)message.Command, message.DeviceSpecificCommand.Value };
+                return true;
+            }
+
             payload = new byte[] { _commandVersion, (byte)message.Command };
             return true;
         }

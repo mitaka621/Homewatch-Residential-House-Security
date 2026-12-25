@@ -5,6 +5,7 @@
 @implements IDisposable
 
 @inject ICameraSecurityService _securityService
+@inject IAlarmService _alarmService
 @inject ICameraStatusNotifier _statusNotifier
 @inject ISnackbar _snackbar
 @inject ISystemSettingsService _systemSettings
@@ -37,7 +38,7 @@
         @if (_status.AlarmActive)
         {
             <MudAlert Severity="Severity.Error" Class="mb-3" Icon="@Icons.Material.Filled.GppBad">
-                Tampering detected. All camera buzzers are sounding until this alarm is reset.
+                Tampering detected. All buzzers are sounding until this alarm is reset.
             </MudAlert>
         }
         <MudStack Spacing="3">
@@ -172,9 +173,9 @@
                                 <MudDivider Style="border-color: white;" DividerType="DividerType.FullWidth" Vertical="true" FlexItem="true" />
                                 <MudStack Style="flex:2; height:100%" Class="mt-2">
                                     <MudText Color="Color.Primary">Movement Thresholds Adjustments (per camera)</MudText>
-                                    <MudNumericField T="double" Label="Increased Movement Threshold (g)" Variant="Variant.Outlined" Min="0" Step="0.2" Disabled="!_isAdmin"
+                                    <MudNumericField T="double" Label="Increased Movement Threshold (g)" HideSpinButtons="true" Variant="Variant.Outlined" Min="0" Step="0.2" Disabled="!_isAdmin"
                                                      Value="_movementThresholdOffset" ValueChanged="OnMovementThresholdChanged" />
-                                    <MudNumericField T="double" Label="Increased Rotation Threshold (deg/s)" Variant="Variant.Outlined" Min="0" Step="5" Disabled="!_isAdmin"
+                                    <MudNumericField T="double" Label="Increased Rotation Threshold (deg/s)" HideSpinButtons="true" Variant="Variant.Outlined" Min="0" Step="5" Disabled="!_isAdmin"
                                                      Value="_rotationThresholdOffset" ValueChanged="OnRotationThresholdChanged" />
                                     <MudText Typo="Typo.caption">Increase these to widen the movement dead zone and suppress false detections. 0 = no dead zone.</MudText>
                                 </MudStack>
@@ -336,13 +337,13 @@
 
     private async Task TriggerAsync()
     {
-        await _securityService.TriggerAsync(CameraId);
+        _alarmService.Trigger(CameraId);
         await RefreshStatus();
     }
 
     private async Task ResetAsync()
     {
-        await _securityService.ResetAsync(CameraId);
+        _alarmService.ResetAll();
         await RefreshStatus();
     }
 

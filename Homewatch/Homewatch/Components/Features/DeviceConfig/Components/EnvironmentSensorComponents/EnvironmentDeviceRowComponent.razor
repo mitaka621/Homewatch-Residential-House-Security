@@ -1,0 +1,24 @@
+<div class="environment-device-row">
+    <span class="environment-device-row-label">@Label</span>
+    <div class="environment-device-row-value">
+        @if (IsWaiting)
+        {
+            <MudSkeleton Width="96px" Height="20px" />
+        }
+        else
+        {
+            @ChildContent
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsWaiting { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

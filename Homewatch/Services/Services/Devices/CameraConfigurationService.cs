@@ -12,16 +12,16 @@ namespace Homewatch.Core.Services.Devices
         private readonly IDeviceRepository _deviceRepository;
         private readonly ICameraConfigurationRepository _cameraConfigurationRepository;
         private readonly IMapper _mapper;
-        private readonly IActiveCameraConnections _activeCameraConnectionsService;
+        private readonly ActiveDeviceConnections _activeDeviceConnections;
         private readonly IUserCameraLayoutRepository _userCameraLayoutRepository;
         private readonly ICameraSecurityCoordinator _cameraSecurityCoordinator;
 
-        public CameraConfigurationService(ICameraConfigurationRepository cameraConfigurationRepository, IMapper mapper, IDeviceRepository deviceRepository, IActiveCameraConnections activeCameraConnectionsService, IUserCameraLayoutRepository userCameraLayoutRepository, ICameraSecurityCoordinator cameraSecurityCoordinator)
+        public CameraConfigurationService(ICameraConfigurationRepository cameraConfigurationRepository, IMapper mapper, IDeviceRepository deviceRepository, ActiveDeviceConnections activeDeviceConnections, IUserCameraLayoutRepository userCameraLayoutRepository, ICameraSecurityCoordinator cameraSecurityCoordinator)
         {
             _cameraConfigurationRepository = cameraConfigurationRepository;
             _mapper = mapper;
             _deviceRepository = deviceRepository;
-            _activeCameraConnectionsService = activeCameraConnectionsService;
+            _activeDeviceConnections = activeDeviceConnections;
             _userCameraLayoutRepository = userCameraLayoutRepository;
             _cameraSecurityCoordinator = cameraSecurityCoordinator;
         }
@@ -46,7 +46,7 @@ namespace Homewatch.Core.Services.Devices
 
             if (!isSensorResolutionSentToCamera)
             {
-                _activeCameraConnectionsService.TryDisconnect(model.DeviceId);
+                _activeDeviceConnections.Disconnect(model.DeviceId);
             }
 
             var result = cameraNameUpdate && cameraConfigUpdate;

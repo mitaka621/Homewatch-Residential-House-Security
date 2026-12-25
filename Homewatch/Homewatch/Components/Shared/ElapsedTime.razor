@@ -1,0 +1,34 @@
+@implements IDisposable
+
+@MiscUtilities.TimeElapsedUntilNowInWords(StartTimeUTC)
+
+@code {
+    private readonly TimeSpan _updateInterval = TimeSpan.FromSeconds(1);
+
+    private Timer? _updateTimer;
+    private DateTime? _timerStartTimeUTC;
+
+    [Parameter, EditorRequired]
+    public DateTime StartTimeUTC { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (_timerStartTimeUTC == StartTimeUTC)
+        {
+            return;
+        }
+
+        _timerStartTimeUTC = StartTimeUTC;
+
+        //updating exactly on whole elapsed seconds prevents skipped and repeated values
+        var untilNextSecond = TimeSpan.FromMilliseconds(1000 - Math.Abs((DateTime.UtcNow - StartTimeUTC).TotalMilliseconds % 1000));
+
+        _updateTimer?.Dispose();
+        _updateTimer = new Timer(_ => _ = InvokeAsync(StateHasChanged), null, untilNextSecond, _updateInterval);
+    }
+
+    public void Dispose()
+    {
+        _updateTimer?.Dispose();
+    }
+}

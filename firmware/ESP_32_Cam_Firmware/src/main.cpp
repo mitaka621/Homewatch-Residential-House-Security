@@ -10,7 +10,9 @@
 #include "sensor_hub.h"
 #include "buzzer.h"
 #include "data_channel.h"
+#include "alarm_command.h"
 #include "camera_command.h"
+#include "camera_specific_command.h"
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <nvs_flash.h>
@@ -72,22 +74,39 @@ static void applyNewConfig(const uint8_t *json, size_t len)
   }
 }
 
+static void RunDeviceSpecificCommand(uint8_t command)
+{
+  switch (command)
+  {
+  case (uint8_t)AlarmCommand::ResetSecurityAlarm:
+    DEBUG_PRINT("Command: reset security alarm");
+    buzzer::setActive(false);
+    break;
+  case (uint8_t)AlarmCommand::TriggerSecurityAlarm:
+    DEBUG_PRINT("Command: trigger security alarm");
+    buzzer::setActive(true);
+    break;
+  case (uint8_t)CameraSpecificCommand::ClearMotionEvents:
+    DEBUG_PRINT("Command: clear motion events");
+    sensor_hub::resetMotion();
+    break;
+  default:
+    DEBUG_PRINT(String("Command: unknown device specific code ") + command);
+    break;
+  }
+}
+
 static void onCameraCommand(CameraCommand command, const uint8_t *payload, size_t payloadLen)
 {
   switch (command)
   {
-  case CameraCommand::ResetSecurityAlarm:
-    DEBUG_PRINT("Command: reset security alarm");
-    sensor_hub::resetMotion();
-    buzzer::setActive(false);
-    break;
-  case CameraCommand::ActivateBuzzerAlarm:
-    DEBUG_PRINT("Command: trigger security alarm");
-    buzzer::setActive(true);
-    break;
   case CameraCommand::SaveNewConfig:
     DEBUG_PRINT("Command: save new config");
     applyNewConfig(payload, payloadLen);
+    break;
+  case CameraCommand::RunDeviceSpecificCommand:
+    if (payloadLen > 0)
+      RunDeviceSpecificCommand(payload[0]);
     break;
   default:
     DEBUG_PRINT(String("Command: unknown code ") + (int)command);

@@ -7,5 +7,7 @@
         public Dictionary<DeviceTypeDisplayModel, List<SmokeAlarmDisplayModel>> SmokeAlarms { get; set; } = new Dictionary<DeviceTypeDisplayModel, List<SmokeAlarmDisplayModel>>();
 
         public Dictionary<DeviceTypeDisplayModel, List<WaterLeakDisplayModel>> WaterLeakDetectors { get; set; } = new Dictionary<DeviceTypeDisplayModel, List<WaterLeakDisplayModel>>();
+
+        public Dictionary<DeviceTypeDisplayModel, List<EnvironmentSensorDisplayModel>> EnvironmentSensors { get; set; } = new Dictionary<DeviceTypeDisplayModel, List<EnvironmentSensorDisplayModel>>();
     }
 }

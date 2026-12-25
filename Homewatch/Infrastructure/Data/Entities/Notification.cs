@@ -19,11 +19,11 @@ namespace Homewatch.Infrastructure.Data.Entities
         public required byte[] TopicIdentifier { get; set; }
 
         [Required]
-        [StringLength(50)]
+        [StringLength(200)]
         public required string Name { get; set; }
 
         [Required]
-        [StringLength(500)]
+        [StringLength(1000)]
         public required string Description { get; set; }
 
         public Color IconColor { get; set; }

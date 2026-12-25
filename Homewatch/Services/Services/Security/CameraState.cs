@@ -14,7 +14,7 @@ namespace Homewatch.Core.Services.Security
         public double RotationThresholdOffset;
         public CameraSensorResolutions SensorResolution = CameraSensorResolutions.Resolution2048x1536;
         public bool IsSensorResolutionChangePending;
-        public bool AlarmActive;
+        public bool HasReportedTamper;
         public bool AwaitingClear;
         public DateTime AwaitingClearUntil;
         public bool Warning;

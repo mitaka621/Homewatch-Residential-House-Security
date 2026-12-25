@@ -1,0 +1,7 @@
+{
+  "name": "EnvironmentSensors",
+  "version": "1.0.0",
+  "description": "SCD40 carbon dioxide sensor and SEN55 particle, gas, temperature and humidity sensor on one I2C bus.",
+  "frameworks": "arduino",
+  "platforms": "espressif32"
+}

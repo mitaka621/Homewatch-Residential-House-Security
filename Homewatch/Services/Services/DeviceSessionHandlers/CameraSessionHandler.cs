@@ -1,7 +1,6 @@
 using Homewatch.Contracts.Abstractions.Repositories;
 using Homewatch.Contracts.Abstractions.Services;
 using Homewatch.Contracts.Dtos.DeviceDtos;
-using Homewatch.Contracts.Dtos.SecurityDtos;
 using Homewatch.Contracts.Dtos.TelemetryDtos;
 using Homewatch.Contracts.Enums;
 using Homewatch.Contracts.Exceptions;
@@ -12,22 +11,19 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
-using System.Security.Cryptography;
-using System.Threading.Channels;
 
 namespace Homewatch.Core.Services.DeviceSessionHandlers
 {
-    public class CameraSessionHandler : IDeviceSessionHandler, ICameraCommandDispatcher
+    public class CameraSessionHandler : IDeviceSessionHandler
     {
         private const int _resolutionHeaderLen = 8;
         private const int _telemetryLengthPrefixLen = 2;
         private const int _telemetryHeaderLen = _resolutionHeaderLen + _telemetryLengthPrefixLen;
         private const int _telemetryPayloadLen = 44;
         private const byte _telemetryVersion = 2;
-        private const int _commandQueueCapacity = 32;
         private static readonly TimeSpan _telemetrySampleInterval = TimeSpan.FromSeconds(20);
 
-        private readonly ConcurrentDictionary<Guid, Channel<OutboundDeviceMessageDto>> _commandChannels = new();
+        private readonly ConcurrentDictionary<Guid, CameraSession> _sessions = new();
 
         private readonly ILogger<CameraSessionHandler> _logger;
         private readonly IActiveCameraConnections _activeCameraConnections;
@@ -36,10 +32,13 @@ namespace Homewatch.Core.Services.DeviceSessionHandlers
         private readonly CameraTelemetryQueue _telemetryQueue;
         private readonly ICameraSecurityCoordinator _securityCoordinator;
         private readonly IMapper _mapper;
-        private readonly int _frameReadTimeoutSeconds;
-        private readonly int _maxSessionDurationMinutes;
-        private readonly long _maxSessionFrames;
         private readonly int _sessionExpiryReconnectGracePeriodSeconds;
+
+        public DeviceTypeCategories DeviceCategory => DeviceTypeCategories.Camera;
+
+        public TimeSpan ReportTimeout { get; }
+
+        public bool SupportsAlarm => true;
 
         public CameraSessionHandler(
             ILogger<CameraSessionHandler> logger,
@@ -61,226 +60,114 @@ namespace Homewatch.Core.Services.DeviceSessionHandlers
 
             var streamingSection = configuration.GetSection("SecureStreaming");
 
-            _frameReadTimeoutSeconds = int.Parse(
+            ReportTimeout = TimeSpan.FromSeconds(int.Parse(
                 streamingSection["FrameReadTimeoutSeconds"]
-                ?? throw new ArgumentNullException("Frame read timeout not configured"));
-
-            _maxSessionDurationMinutes = int.Parse(
-                streamingSection["MaxSessionDurationMinutes"]
-                ?? throw new ArgumentNullException("Max session duration not configured"));
-
-            _maxSessionFrames = long.Parse(
-                streamingSection["MaxSessionFrames"]
-                ?? throw new ArgumentNullException("Max session frames not configured"));
+                ?? throw new ArgumentNullException("Frame read timeout not configured")));
 
             _sessionExpiryReconnectGracePeriodSeconds = int.Parse(
                 streamingSection["SessionExpiryReconnectGracePeriodSeconds"]
                 ?? throw new ArgumentNullException("Session expiry reconnect grace period not configured"));
         }
 
-        public DeviceTypeCategories DeviceCategory => DeviceTypeCategories.Camera;
-
-        public async Task RunRecieveLoopAsync(ISecureChannel secureChannel, DeviceStreamingHandshakeDto device, CancellationToken cancellationToken)
+        public async Task OnConnectedAsync(DeviceStreamingHandshakeDto device)
         {
-            var sessionToken = _activeCameraConnections.Register(device.Id, cancellationToken);
-            var isSessionExpired = false;
+            var session = new CameraSession
+            {
+                Id = _activeCameraConnections.Register(device.Id),
+                Device = _mapper.Map<DeviceStreamingHandshakeWithCameraConfigDto>(device)
+            };
+
+            _sessions[device.Id] = session;
+
+            session.Device.CameraConfiguration = await _cameraConfigurationRepository.GetCameraConfigurationAsync(device.Id)
+                ?? throw new InvalidOperationException("Camera configuration not found");
 
             try
             {
-                var deviceWithConfigDto = _mapper.Map<DeviceStreamingHandshakeWithCameraConfigDto>(device);
+                await _securityCoordinator.OnCameraConnectedAsync(device.Id);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Stream {DeviceId}: security coordinator connect hook failed", device.Id);
+            }
+        }
 
-                deviceWithConfigDto.CameraConfiguration = await _cameraConfigurationRepository.GetCameraConfigurationAsync(device.Id)
-                    ?? throw new InvalidOperationException("Camera configuration not found");
+        public async Task<bool> HandleReportAsync(DeviceStreamingHandshakeDto device, byte[] report)
+        {
+            var session = _sessions[device.Id];
 
-                try
+            if (report.Length < _telemetryHeaderLen)
+            {
+                throw new SecureChannelProtocolException($"Frame too small ({report.Length} bytes)");
+            }
+
+            var telemetryLen = BinaryPrimitives.ReadUInt16BigEndian(report.AsSpan(_resolutionHeaderLen, _telemetryLengthPrefixLen));
+            var jpegOffset = _telemetryHeaderLen + telemetryLen;
+
+            if (report.Length < jpegOffset + 1)
+            {
+                throw new SecureChannelProtocolException($"Frame too small ({report.Length} bytes)");
+            }
+
+            var resolutionWidth = (int)BinaryPrimitives.ReadUInt32BigEndian(report.AsSpan(0, 4));
+            var resolutionHeight = (int)BinaryPrimitives.ReadUInt32BigEndian(report.AsSpan(4, 4));
+
+            if (!session.IsResolutionChecked)
+            {
+                session.IsResolutionChecked = true;
+
+                await SyncCameraResolutionWIthServerAsync(session.Device, resolutionWidth, resolutionHeight);
+            }
+
+            var now = DateTime.UtcNow;
+
+            var telemetrySample = DecodeTelemetry(report.AsSpan(_telemetryHeaderLen, telemetryLen), device.Id, now);
+
+            if (telemetrySample != null)
+            {
+                telemetrySample.FrameWidth = resolutionWidth;
+                telemetrySample.FrameHeight = resolutionHeight;
+
+                _securityCoordinator.Ingest(telemetrySample);
+
+                if (now - session.LastTelemetrySampleUtc >= _telemetrySampleInterval)
                 {
-                    await _securityCoordinator.OnCameraConnectedAsync(device.Id);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Stream {DeviceId}: security coordinator connect hook failed", device.Id);
-                }
+                    _telemetryQueue.Writer.TryWrite(telemetrySample);
 
-                var sessionExpiresAt = DateTime.UtcNow.AddMinutes(_maxSessionDurationMinutes);
-                ulong totalFrames = 0;
-                var isResolutionChecked = false;
-                var lastTelemetrySampleUtc = DateTime.MinValue;
-
-                while (!sessionToken.IsCancellationRequested)
-                {
-                    if (DateTime.UtcNow >= sessionExpiresAt)
-                    {
-                        _logger.LogInformation("Stream {DeviceId}: session expired by time", device.Id);
-                        isSessionExpired = true;
-                        return;
-                    }
-
-                    if (totalFrames >= (ulong)_maxSessionFrames)
-                    {
-                        _logger.LogInformation("Stream {DeviceId}: session expired by frame count", device.Id);
-                        isSessionExpired = true;
-                        return;
-                    }
-
-                    using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(sessionToken);
-                    idleCts.CancelAfter(TimeSpan.FromSeconds(_frameReadTimeoutSeconds));
-
-                    byte[] plaintext;
-                    try
-                    {
-                        plaintext = await secureChannel.ReceiveAsync(idleCts.Token);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        if (sessionToken.IsCancellationRequested)
-                        {
-                            return;
-                        }
-                        _logger.LogWarning("Stream {DeviceId}: idle timeout", device.Id);
-                        return;
-                    }
-                    catch (SecureChannelProtocolException ex)
-                    {
-                        _logger.LogWarning("Stream {DeviceId}: {Reason}", device.Id, ex.Message);
-                        return;
-                    }
-                    catch (CryptographicException ex)
-                    {
-                        _logger.LogWarning(ex, "Stream {DeviceId}: frame decryption failed", device.Id);
-                        return;
-                    }
-                    catch (EndOfStreamException)
-                    {
-                        return;
-                    }
-
-                    if (plaintext.Length < _telemetryHeaderLen)
-                    {
-                        _logger.LogWarning("Stream {DeviceId}: frame too small ({Length} bytes)", device.Id, plaintext.Length);
-                        return;
-                    }
-
-                    var telemetryLen = BinaryPrimitives.ReadUInt16BigEndian(plaintext.AsSpan(_resolutionHeaderLen, _telemetryLengthPrefixLen));
-                    var jpegOffset = _telemetryHeaderLen + telemetryLen;
-
-                    if (plaintext.Length < jpegOffset + 1)
-                    {
-                        _logger.LogWarning("Stream {DeviceId}: frame too small ({Length} bytes)", device.Id, plaintext.Length);
-                        return;
-                    }
-
-                    totalFrames++;
-
-                    var resolutionWidth = (int)BinaryPrimitives.ReadUInt32BigEndian(plaintext.AsSpan(0, 4));
-                    var resolutionHeight = (int)BinaryPrimitives.ReadUInt32BigEndian(plaintext.AsSpan(4, 4));
-
-                    if (!isResolutionChecked)
-                    {
-                        isResolutionChecked = true;
-
-                        await SyncCameraResolutionWIthServerAsync(deviceWithConfigDto, resolutionWidth, resolutionHeight);
-                    }
-
-                    var now = DateTime.UtcNow;
-
-                    var telemetrySample = DecodeTelemetry(plaintext.AsSpan(_telemetryHeaderLen, telemetryLen), device.Id, now);
-
-                    if (telemetrySample != null)
-                    {
-                        telemetrySample.FrameWidth = resolutionWidth;
-                        telemetrySample.FrameHeight = resolutionHeight;
-
-                        _securityCoordinator.Ingest(telemetrySample);
-
-                        if (telemetryLen > 0 && now - lastTelemetrySampleUtc >= _telemetrySampleInterval)
-                        {
-                            _telemetryQueue.Writer.TryWrite(telemetrySample);
-
-                            lastTelemetrySampleUtc = now;
-                        }
-                    }
-
-                    var jpeg = plaintext.AsSpan(jpegOffset).ToArray();
-
-                    _cameraFramesManagerService.AddFrame(deviceWithConfigDto, jpeg);
+                    session.LastTelemetrySampleUtc = now;
                 }
             }
-            finally
+
+            _cameraFramesManagerService.AddFrame(session.Device, report.AsSpan(jpegOffset).ToArray());
+
+            return true;
+        }
+
+        public Task OnDisconnectedAsync(DeviceStreamingHandshakeDto device, bool isSessionExpired)
+        {
+            if (_sessions.TryRemove(device.Id, out var session))
             {
                 if (isSessionExpired)
                 {
-                    _ = DisconnectAfterReconnectGracePeriodAsync(device.Id, sessionToken);
+                    _ = DisconnectAfterReconnectGracePeriodAsync(device.Id, session.Id);
                 }
                 else
                 {
-                    DisconnectSession(device.Id, sessionToken);
+                    DisconnectSession(device.Id, session.Id);
                 }
             }
-        }
 
-        public async Task RunSendLoopAsync(ISecureChannel secureChannel, DeviceStreamingHandshakeDto device, CancellationToken cancellationToken)
-        {
-            var channel = GetOrCreateCommandChannel(device.Id);
-
-            try
-            {
-                await foreach (var message in channel.Reader.ReadAllAsync(cancellationToken))
-                {
-                    if (!DeviceSessionHelper.TryBuildPayload(message, out var payload))
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        await secureChannel.SendAsync(payload, cancellationToken);
-                    }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                    {
-                        channel.Writer.TryWrite(message);
-                        return;
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Stream {DeviceId}: failed to send outbound message", device.Id);
-                        channel.Writer.TryWrite(message);
-                        return;
-                    }
-
-                    _logger.LogInformation("Stream {DeviceId}: sent command {Command}", device.Id, message.Command);
-                }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-            }
-        }
-
-        public bool TryEnqueueCommand(Guid cameraId, DeviceCommand command)
-        {
-            return GetOrCreateCommandChannel(cameraId).Writer.TryWrite(new OutboundDeviceMessageDto { Command = command });
-        }
-
-        public bool TryEnqueueConfig(Guid cameraId, params List<DeviceEspConfigDto> config)
-        {
-            return GetOrCreateCommandChannel(cameraId).Writer.TryWrite(new OutboundDeviceMessageDto { Command = DeviceCommand.SaveNewConfig, Config = config });
-        }
-
-        public void RemoveCamera(Guid cameraId)
-        {
-            if (_commandChannels.TryRemove(cameraId, out var channel))
-            {
-                channel.Writer.TryComplete();
-            }
+            return Task.CompletedTask;
         }
 
         //an expired session is closed by the server and the camera reconnects right away, so the disconnect waits for the new session to take over the recording
-        private async Task DisconnectAfterReconnectGracePeriodAsync(Guid cameraId, CancellationToken sessionToken)
+        private async Task DisconnectAfterReconnectGracePeriodAsync(Guid cameraId, Guid sessionId)
         {
             try
             {
                 await Task.Delay(TimeSpan.FromSeconds(_sessionExpiryReconnectGracePeriodSeconds));
 
-                DisconnectSession(cameraId, sessionToken);
+                DisconnectSession(cameraId, sessionId);
             }
             catch (Exception ex)
             {
@@ -288,25 +175,15 @@ namespace Homewatch.Core.Services.DeviceSessionHandlers
             }
         }
 
-        private void DisconnectSession(Guid cameraId, CancellationToken sessionToken)
+        private void DisconnectSession(Guid cameraId, Guid sessionId)
         {
-            _activeCameraConnections.TryDisconnect(cameraId, sessionToken);
+            _activeCameraConnections.TryRemove(cameraId, sessionId);
 
             if (!_activeCameraConnections.IsCameraActive(cameraId))
             {
                 _securityCoordinator.OnCameraDisconnected(cameraId);
                 _cameraFramesManagerService.CloseProcessedFramesCameraChannel(cameraId);
             }
-        }
-
-        private Channel<OutboundDeviceMessageDto> GetOrCreateCommandChannel(Guid cameraId)
-        {
-            return _commandChannels.GetOrAdd(cameraId, _ => Channel.CreateBounded<OutboundDeviceMessageDto>(new BoundedChannelOptions(_commandQueueCapacity)
-            {
-                FullMode = BoundedChannelFullMode.DropOldest,
-                SingleReader = false,
-                SingleWriter = false,
-            }));
         }
 
         private async Task SyncCameraResolutionWIthServerAsync(DeviceStreamingHandshakeWithCameraConfigDto deviceWithConfigDto, int width, int height)

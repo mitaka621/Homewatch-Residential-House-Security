@@ -23,11 +23,9 @@ obj/
 
 ## Visual Studio Code settings
 ## Root only. A bare ".vscode/" also matches at depth and would cancel the
-## firmware/*/.vscode rules above, which keep .clangd and extensions.json.
-## settings.json is kept: it disables the cpptools engine and configures clangd.
+## firmware/*/.vscode rules above, which keep extensions.json and tasks.json.
 /.vscode/*
 !/.vscode/settings.json
-!/.vscode/tasks.json
 
 ## Rider settings
 .idea/
@@ -139,5 +137,4 @@ obj/**/staticwebassets.runtime.json
 /Homewatch/Homewatch/data
 /Homewatch/Homewatch/device-type-icons/*
 /Homewatch/Homewatch/exports
-## Regenerate with: pio run -t compiledb
 /firmware/*/compile_commands.json

@@ -12,5 +12,8 @@ namespace Homewatch.Contracts.Enums
 
         [Display(Name = "Water Leak")]
         WaterLeak,
+
+        [Display(Name = "Environment Sensor")]
+        EnvironmentSensor,
     }
 }

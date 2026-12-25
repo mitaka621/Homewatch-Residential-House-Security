@@ -5,7 +5,6 @@ using Homewatch.Contracts.Dtos.SecurityDtos;
 using Homewatch.Contracts.Dtos.TelemetryDtos;
 using Homewatch.Contracts.Enums;
 using Homewatch.Core.Utilities;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 
@@ -24,18 +23,14 @@ namespace Homewatch.Core.Services.Security
         private readonly ILogger<CameraSecurityCoordinator> _logger;
         private readonly ICameraConfigurationRepository _deviceRepository;
         private readonly ISystemSettingsService _systemSettingsService;
-        private readonly IServiceProvider _serviceProvider;
+        private readonly IAlarmService _alarmService;
+        private readonly IDeviceCommandDispatcher _deviceCommandDispatcher;
 
         private readonly ConcurrentDictionary<Guid, CameraState> _states = new();
-        private readonly HashSet<Guid> _camerasInAlarm = new();
-        private readonly object _alarmLock = new();
 
         private readonly SemaphoreSlim _thresholdsLock = new(1, 1);
         private volatile bool _thresholdsLoaded;
         private volatile SecurityThresholds _thresholds = new(4, 60, 80);
-
-        private ICameraCommandDispatcher? _cameraCommandDispatcher;
-        private ICameraCommandDispatcher _dispatcher => _cameraCommandDispatcher ??= _serviceProvider.GetRequiredService<ICameraCommandDispatcher>();
 
         public event Action<Guid>? StatusChanged;
 
@@ -45,12 +40,17 @@ namespace Homewatch.Core.Services.Security
             ILogger<CameraSecurityCoordinator> logger,
             ICameraConfigurationRepository deviceRepository,
             ISystemSettingsService systemSettingsService,
-            IServiceProvider serviceProvider)
+            IAlarmService alarmService,
+            IDeviceCommandDispatcher deviceCommandDispatcher)
         {
             _logger = logger;
             _deviceRepository = deviceRepository;
             _systemSettingsService = systemSettingsService;
-            _serviceProvider = serviceProvider;
+            _alarmService = alarmService;
+            _deviceCommandDispatcher = deviceCommandDispatcher;
+
+            _alarmService.AlarmStopped += OnAlarmStopped;
+            _alarmService.NewDeviceRaisedTheAlarm += NotifyStatusChanged;
         }
 
         public async Task OnCameraConnectedAsync(Guid cameraId)
@@ -61,8 +61,17 @@ namespace Homewatch.Core.Services.Security
 
             var state = _states.GetOrAdd(cameraId, _ => new CameraState());
 
+            bool isResetUnconfirmed;
             lock (state.Sync)
             {
+                //the camera went offline before the reset reached it, so it still reports the movement from before the reset
+                isResetUnconfirmed = state.AwaitingClear;
+
+                if (isResetUnconfirmed)
+                {
+                    SuppressTamper(state);
+                }
+
                 state.Armed = config?.SecurityArmed ?? false;
                 state.CaseSensorInstalled = config?.CaseSensorInstalled ?? true;
                 state.MovementThresholdOffset = config?.MovementThresholdOffset ?? 0;
@@ -73,15 +82,9 @@ namespace Homewatch.Core.Services.Security
 
             PushConfigToDevice(cameraId, state);
 
-            bool siteAlarmActive;
-            lock (_alarmLock)
+            if (isResetUnconfirmed)
             {
-                siteAlarmActive = _camerasInAlarm.Count > 0;
-            }
-
-            if (siteAlarmActive)
-            {
-                _dispatcher.TryEnqueueCommand(cameraId, DeviceCommand.TriggerSecurityAlarm);
+                ClearMotionEvents(cameraId, state);
             }
 
             NotifyStatusChanged(cameraId);
@@ -137,18 +140,10 @@ namespace Homewatch.Core.Services.Security
                 return;
             }
 
-            bool wasAlarm;
             lock (state.Sync)
             {
                 state.Connected = false;
-                wasAlarm = state.AlarmActive;
-                state.AlarmActive = false;
                 state.Warning = false;
-            }
-
-            if (wasAlarm)
-            {
-                RemoveFromAlarmSet(cameraId);
             }
 
             NotifyStatusChanged(cameraId);
@@ -158,7 +153,7 @@ namespace Homewatch.Core.Services.Security
         {
             var state = _states.GetOrAdd(sample.CameraId, _ => new CameraState());
 
-            bool becameAlarm;
+            bool isTampered;
             bool notify;
 
             lock (state.Sync)
@@ -193,8 +188,6 @@ namespace Homewatch.Core.Services.Security
                 state.Warning = warning;
                 state.WarningReason = string.Join(". ", cameraSecurityProblems);
 
-                var wasAlarm = state.AlarmActive;
-
                 var caseTamper = state.CaseSensorInstalled && sample.CaseOpen;
                 var motionTamper = sample.MotionEvents != CameraMotionEvents.None || sample.MotionActive;
                 var anyTamper = caseTamper || motionTamper;
@@ -208,15 +201,10 @@ namespace Homewatch.Core.Services.Security
 
                 var suppressed = state.AwaitingClear || now < state.SuppressTamperUntil;
 
-                if (state.Armed && !suppressed && anyTamper)
-                {
-                    state.AlarmActive = true;
-                }
+                isTampered = state.Armed && !suppressed && anyTamper;
+                state.HasReportedTamper |= isTampered;
 
-                becameAlarm = !wasAlarm && state.AlarmActive;
-                var stateChanged = becameAlarm || previousWarning != warning;
-
-                if (stateChanged || now - state.LastNotifyUtc >= _notifyThrottle)
+                if (previousWarning != warning || now - state.LastNotifyUtc >= _notifyThrottle)
                 {
                     state.LastNotifyUtc = now;
                     notify = true;
@@ -227,9 +215,9 @@ namespace Homewatch.Core.Services.Security
                 }
             }
 
-            if (becameAlarm)
+            if (isTampered)
             {
-                AddToAlarmSet(sample.CameraId);
+                _alarmService.Trigger(sample.CameraId);
             }
 
             if (notify)
@@ -238,11 +226,21 @@ namespace Homewatch.Core.Services.Security
             }
         }
 
-        public Task ArmAsync(Guid cameraId, bool armed)
+        public async Task ArmAsync(Guid cameraId, bool armed)
         {
-            _dispatcher.TryEnqueueCommand(cameraId, DeviceCommand.ResetSecurityAlarm);
+            await _deviceRepository.SetSecurityArmedAsync(cameraId, armed);
 
-            return armed ? ArmInternalAsync(cameraId) : DisarmInternalAsync(cameraId);
+            var state = _states.GetOrAdd(cameraId, _ => new CameraState());
+            lock (state.Sync)
+            {
+                state.Armed = armed;
+                SuppressTamper(state);
+            }
+
+            _alarmService.RemoveDevice(cameraId);
+            ClearMotionEvents(cameraId, state);
+
+            NotifyStatusChanged(cameraId);
         }
 
         public async Task SetCaseSensorInstalledAsync(Guid cameraId, bool installed)
@@ -301,42 +299,17 @@ namespace Homewatch.Core.Services.Security
                 }
             }
 
-            return PushSensorResolutionToDevice(cameraId, sensorResolution);
-        }
-
-        public Task TriggerAsync(Guid cameraId)
-        {
-            var state = _states.GetOrAdd(cameraId, _ => new CameraState());
+            if (PushSensorResolutionToDevice(cameraId, sensorResolution))
+            {
+                return true;
+            }
 
             lock (state.Sync)
             {
-                state.AlarmActive = true;
+                state.IsSensorResolutionChangePending = true;
             }
 
-            AddToAlarmSet(cameraId);
-
-            NotifyStatusChanged(cameraId);
-            return Task.CompletedTask;
-        }
-
-        public Task ResetAsync(Guid cameraId)
-        {
-            if (_states.TryGetValue(cameraId, out var state))
-            {
-                var now = DateTime.UtcNow;
-                lock (state.Sync)
-                {
-                    state.AlarmActive = false;
-                    state.AwaitingClear = true;
-                    state.AwaitingClearUntil = now + _awaitClearTimeout;
-                    state.SuppressTamperUntil = now + _resetGrace;
-                }
-            }
-
-            ClearDeviceAlarm(cameraId);
-
-            NotifyStatusChanged(cameraId);
-            return Task.CompletedTask;
+            return false;
         }
 
         public async Task RefreshThresholdsAsync()
@@ -352,7 +325,7 @@ namespace Homewatch.Core.Services.Security
 
         public CameraLiveStatusDto GetLiveStatus(Guid cameraId)
         {
-            var status = new CameraLiveStatusDto { CameraId = cameraId };
+            var status = new CameraLiveStatusDto { CameraId = cameraId, AlarmActive = _alarmService.DidDeviceRaiseTheAlarm(cameraId) };
 
             if (_states.TryGetValue(cameraId, out var state))
             {
@@ -360,7 +333,6 @@ namespace Homewatch.Core.Services.Security
                 {
                     status.Online = state.Connected;
                     status.SecurityArmed = state.Armed;
-                    status.AlarmActive = state.AlarmActive;
                     status.Warning = state.Warning;
                     status.WarningReason = state.WarningReason;
                 }
@@ -371,7 +343,12 @@ namespace Homewatch.Core.Services.Security
 
         public CameraSecurityStatusDto GetStatus(Guid cameraId)
         {
-            var status = new CameraSecurityStatusDto { CameraId = cameraId, CaseSensorInstalled = true };
+            var status = new CameraSecurityStatusDto
+            {
+                CameraId = cameraId,
+                CaseSensorInstalled = true,
+                AlarmActive = _alarmService.DidDeviceRaiseTheAlarm(cameraId)
+            };
 
             if (_states.TryGetValue(cameraId, out var state))
             {
@@ -380,7 +357,6 @@ namespace Homewatch.Core.Services.Security
                     status.Online = state.Connected;
                     status.SecurityArmed = state.Armed;
                     status.CaseSensorInstalled = state.CaseSensorInstalled;
-                    status.AlarmActive = state.AlarmActive;
                     status.MovementThresholdOffset = state.MovementThresholdOffset;
                     status.RotationThresholdOffset = state.RotationThresholdOffset;
 
@@ -445,54 +421,57 @@ namespace Homewatch.Core.Services.Security
             }
         }
 
-        private async Task ArmInternalAsync(Guid cameraId)
+        private void OnAlarmStopped()
         {
-            await _deviceRepository.SetSecurityArmedAsync(cameraId, true);
-
-            var state = _states.GetOrAdd(cameraId, _ => new CameraState());
-            var now = DateTime.UtcNow;
-            lock (state.Sync)
+            foreach (var (cameraId, state) in _states)
             {
-                state.Armed = true;
-                state.AlarmActive = false;
-                state.AwaitingClear = true;
-                state.AwaitingClearUntil = now + _awaitClearTimeout;
-                state.SuppressTamperUntil = now + _resetGrace;
+                bool hasReportedMovement;
+                lock (state.Sync)
+                {
+                    hasReportedMovement = state.HasReportedTamper || (state.Connected && state.Latest is { MotionEvents: not CameraMotionEvents.None });
+
+                    if (state.HasReportedTamper)
+                    {
+                        SuppressTamper(state);
+                    }
+                }
+
+                if (hasReportedMovement)
+                {
+                    ClearMotionEvents(cameraId, state);
+                }
+
+                NotifyStatusChanged(cameraId);
             }
-
-            RemoveFromAlarmSet(cameraId);
-            SyncDeviceToClearBaseline(cameraId);
-
-            NotifyStatusChanged(cameraId);
         }
 
-        private async Task DisarmInternalAsync(Guid cameraId)
+        private void ClearMotionEvents(Guid cameraId, CameraState state)
         {
-            await _deviceRepository.SetSecurityArmedAsync(cameraId, false);
+            if (_deviceCommandDispatcher.TryEnqueueCommand(cameraId, (byte)CameraCommand.ClearMotionEvents))
+            {
+                return;
+            }
 
-            var state = _states.GetOrAdd(cameraId, _ => new CameraState());
-
-            bool wasAlarm;
             lock (state.Sync)
             {
-                state.Armed = false;
-                wasAlarm = state.AlarmActive;
-                state.AlarmActive = false;
+                state.AwaitingClear = true;
             }
+        }
 
-            if (wasAlarm)
-            {
-                ClearDeviceAlarm(cameraId);
-            }
-
-            NotifyStatusChanged(cameraId);
+        private void SuppressTamper(CameraState state)
+        {
+            var now = DateTime.UtcNow;
+            state.HasReportedTamper = false;
+            state.AwaitingClear = true;
+            state.AwaitingClearUntil = now + _awaitClearTimeout;
+            state.SuppressTamperUntil = now + _resetGrace;
         }
 
         private bool PushSensorResolutionToDevice(Guid cameraId, CameraSensorResolutions sensorResolution)
         {
             var (sensorWidth, sensorHeight) = sensorResolution.GetSize();
 
-            return _dispatcher.TryEnqueueConfig(
+            return _deviceCommandDispatcher.TryEnqueueConfig(
                 cameraId,
                 new DeviceEspConfigDto()
                 {
@@ -531,93 +510,7 @@ namespace Homewatch.Core.Services.Security
                 ];
             }
 
-            return _dispatcher.TryEnqueueConfig(cameraId, config);
-        }
-
-        private void AddToAlarmSet(Guid cameraId)
-        {
-            bool firstAlarm;
-            lock (_alarmLock)
-            {
-                if (!_camerasInAlarm.Add(cameraId))
-                {
-                    return;
-                }
-
-                firstAlarm = _camerasInAlarm.Count == 1;
-            }
-
-            if (firstAlarm)
-            {
-                BroadcastToConnected(DeviceCommand.TriggerSecurityAlarm);
-            }
-        }
-
-        private void RemoveFromAlarmSet(Guid cameraId)
-        {
-            bool lastCleared;
-            lock (_alarmLock)
-            {
-                if (!_camerasInAlarm.Remove(cameraId))
-                {
-                    return;
-                }
-
-                lastCleared = _camerasInAlarm.Count == 0;
-            }
-
-            if (lastCleared)
-            {
-                BroadcastToConnected(DeviceCommand.ResetSecurityAlarm);
-            }
-        }
-
-        private void SyncDeviceToClearBaseline(Guid cameraId)
-        {
-            _dispatcher.TryEnqueueCommand(cameraId, DeviceCommand.ResetSecurityAlarm);
-
-            bool siteActive;
-            lock (_alarmLock)
-            {
-                siteActive = _camerasInAlarm.Count > 0;
-            }
-
-            if (siteActive)
-            {
-                _dispatcher.TryEnqueueCommand(cameraId, DeviceCommand.TriggerSecurityAlarm);
-            }
-        }
-
-        private void ClearDeviceAlarm(Guid cameraId)
-        {
-            _dispatcher.TryEnqueueCommand(cameraId, DeviceCommand.ResetSecurityAlarm);
-
-            bool siteStillActive;
-            lock (_alarmLock)
-            {
-                _camerasInAlarm.Remove(cameraId);
-                siteStillActive = _camerasInAlarm.Count > 0;
-            }
-
-            if (siteStillActive)
-            {
-                _dispatcher.TryEnqueueCommand(cameraId, DeviceCommand.TriggerSecurityAlarm);
-            }
-            else
-            {
-                BroadcastToConnected(DeviceCommand.ResetSecurityAlarm);
-            }
-        }
-
-        private void BroadcastToConnected(DeviceCommand command)
-        {
-            foreach (var entry in _states)
-            {
-                if (entry.Value.Connected)
-                {
-                    _dispatcher.TryEnqueueCommand(entry.Key, command);
-                }
-            }
+            return _deviceCommandDispatcher.TryEnqueueConfig(cameraId, config);
         }
 
         private async Task EnsureThresholdsLoadedAsync()

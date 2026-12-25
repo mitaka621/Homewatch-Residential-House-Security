@@ -25,18 +25,21 @@
             <MudCardContent>
                 <MudStack Spacing="4">
                     <MudNumericField T="int"
+                                     HideSpinButtons="true"
                                      Label="Minimum acceptable FPS"
                                      @bind-Value="_settings.SecurityMinFps"
                                      Min="0" Max="120"
                                      HelperText="A camera streaming below this frame rate is flagged with an orange warning." />
 
                     <MudNumericField T="double"
+                                     HideSpinButtons="true"
                                      Label="Maximum temperature (C)"
                                      @bind-Value="_settings.SecurityMaxTemperatureC"
                                      Min="-40" Max="125"
                                      HelperText="Housing temperature above this value raises a warning." />
 
                     <MudNumericField T="double"
+                                     HideSpinButtons="true"
                                      Label="Maximum humidity (%)"
                                      @bind-Value="_settings.SecurityMaxHumidityPercent"
                                      Min="0" Max="100"

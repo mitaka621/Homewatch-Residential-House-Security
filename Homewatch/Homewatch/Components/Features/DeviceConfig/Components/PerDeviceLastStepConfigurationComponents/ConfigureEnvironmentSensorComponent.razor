@@ -1,0 +1,551 @@
+@using Homewatch.Components.Features.DeviceConfig.Components.EnvironmentSensorComponents
+@using Homewatch.Contracts.Dtos.EnvironmentSensorDtos
+@using System.ComponentModel.DataAnnotations
+@inject IEnvironmentSensorManagerService _environmentSensorManagerService
+@inject IEnvironmentSensorConfigurationService _environmentSensorConfigurationService
+@inject IDeviceCommandDispatcher _deviceCommandDispatcher
+@inject IAlarmService _alarmService
+@inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@inject ISnackbar _snackbar
+@implements IDisposable
+
+<MudText Typo="Typo.h4" Class="mb-3">Configure device</MudText>
+
+<div class="environment-layout">
+    <div class="environment-dashboard">
+        <div class="environment-status environment-status-@GetStatusSeverity().ToString().ToLowerInvariant()">
+            <MudIcon Icon="@Icons.Material.Filled.Air" Style="font-size: 2.5rem;" />
+            <div class="environment-status-text">
+                <MudText Typo="Typo.h5">@GetStatusTitle()</MudText>
+                <MudText Typo="Typo.body2">@GetStatusDetails()</MudText>
+            </div>
+            @if (_telemetry != null)
+            {
+                <MudText Typo="Typo.caption">Last report <ElapsedTime StartTimeUTC="_telemetry.LoggedTimeUTC" /></MudText>
+            }
+        </div>
+
+        @foreach (var problem in GetDeviceProblems())
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@problem</MudAlert>
+        }
+
+        <div class="environment-cards">
+            @foreach (var section in EnvironmentMetricCatalog.Sections.Where(IsSectionVisible))
+            {
+                <div class="@(section.Metrics.Count > 1 ? "environment-card-wide" : null)">
+                    <EnvironmentMetricSectionComponent Section="section" Telemetry="_telemetry" Configuration="_configurationModel" ValidationErrors="_validationErrors" SensorSettings="GetSensorSettings(section.SensorSettings)" OnConfigurationChanged="OnConfigurationChanged" />
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="environment-panel">
+        <MudTextField @bind-Value="_configurationModel.DeviceName"
+                      @bind-Value:after="OnConfigurationChanged"
+                      Immediate="true"
+                      DebounceInterval="500"
+                      Variant="Variant.Outlined"
+                      For="() => _configurationModel.DeviceName" />
+
+        @foreach (var error in _validationErrors)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">Not saved. @error</MudAlert>
+        }
+
+        <MudText Typo="Typo.subtitle1" Color="Color.Primary" Class="mt-3 mb-2">Device</MudText>
+
+        <div class="environment-device">
+            <EnvironmentDeviceSectionComponent Title="Alarm" Status="@(_isAlarmActive ? "Sounding" : null)" StatusColor="Color.Error">
+                <ChildContent>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @(_isAlarmActive ? "The buzzers of all devices are sounding." : "Sounds the buzzers of all devices that have one.")
+                    </MudText>
+                </ChildContent>
+                <Actions>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.NotificationsActive" OnClick="TriggerAlarm">Test alarm</MudButton>
+                    <MudButton Size="Size.Small" Disabled="!_isAlarmActive" Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.NotificationsOff" OnClick="ResetAlarm">Reset alarm</MudButton>
+                </Actions>
+            </EnvironmentDeviceSectionComponent>
+
+            <EnvironmentDeviceSectionComponent Title="Particle and gas sensor (SEN55)" Status="@GetSensorStatus(EnvironmentSensorModule.ParticleAndGas)" StatusColor="GetSensorColor(EnvironmentSensorModule.ParticleAndGas)" Actions="IsMissing(EnvironmentSensorModule.ParticleAndGas) ? null : _particleSensorActions">
+                @if (IsMissing(EnvironmentSensorModule.ParticleAndGas))
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">It has not answered since the device started. Particle, VOC and NOx values are hidden, and temperature and humidity come from the SCD40. If the sensor is installed, check its wiring.</MudText>
+                }
+                else
+                {
+                    <EnvironmentDeviceRowComponent Label="Product name" IsWaiting="IsWaitingForStatus">@_information?.ProductName</EnvironmentDeviceRowComponent>
+                    <EnvironmentDeviceRowComponent Label="Serial number" IsWaiting="IsWaitingForStatus">@_information?.SerialNumber</EnvironmentDeviceRowComponent>
+                    <EnvironmentDeviceRowComponent Label="Firmware / hardware" IsWaiting="IsWaitingForStatus">@_information?.FirmwareVersion / @_information?.HardwareVersion</EnvironmentDeviceRowComponent>
+                    <EnvironmentDeviceRowComponent Label="Fan" IsWaiting="_telemetry == null">@GetFanStatus()</EnvironmentDeviceRowComponent>
+                    <EnvironmentDeviceRowComponent Label="Faults" IsWaiting="_telemetry == null">@DescribeFaults(EnvironmentSensorModule.ParticleAndGas)</EnvironmentDeviceRowComponent>
+                    <MudNumericField @bind-Value="_configurationModel.FanCleaningIntervalDays" @bind-Value:after="OnConfigurationChanged" Class="mt-3" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="days" HelperText="The fan blows out dust for 10 seconds. 0 turns automatic cleaning off." For="() => _configurationModel.FanCleaningIntervalDays" />
+                }
+            </EnvironmentDeviceSectionComponent>
+
+            <EnvironmentDeviceSectionComponent Title="Carbon dioxide sensor (SCD40)" Status="@GetSensorStatus(EnvironmentSensorModule.CarbonDioxide)" StatusColor="GetSensorColor(EnvironmentSensorModule.CarbonDioxide)" Actions="IsMissing(EnvironmentSensorModule.CarbonDioxide) ? null : _carbonDioxideSensorActions">
+                @if (IsMissing(EnvironmentSensorModule.CarbonDioxide))
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">It has not answered since the device started, so carbon dioxide is hidden. If the sensor is installed, check its wiring.</MudText>
+                }
+                else
+                {
+                    <EnvironmentDeviceRowComponent Label="Serial number" IsWaiting="IsWaitingForStatus">@_information?.CarbonDioxideSensorSerialNumber</EnvironmentDeviceRowComponent>
+                    <EnvironmentDeviceRowComponent Label="Self test" IsWaiting="IsWaitingForStatus">@GetSelfTestStatus()</EnvironmentDeviceRowComponent>
+                    <EnvironmentDeviceRowComponent Label="Faults" IsWaiting="_telemetry == null">@DescribeFaults(EnvironmentSensorModule.CarbonDioxide)</EnvironmentDeviceRowComponent>
+                }
+            </EnvironmentDeviceSectionComponent>
+
+            <EnvironmentDeviceSectionComponent Title="Board">
+                <ChildContent>
+                    <EnvironmentDeviceRowComponent Label="Running for" IsWaiting="_telemetry == null">@GetUptime(_telemetry?.UptimeSeconds ?? 0)</EnvironmentDeviceRowComponent>
+                </ChildContent>
+                <Actions>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="() => SendCommandAsync(EnvironmentSensorCommand.RestartSensors)">Restart the sensors</MudButton>
+                </Actions>
+            </EnvironmentDeviceSectionComponent>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly TimeSpan _offlineAfter = TimeSpan.FromMinutes(2);
+
+    private EnvironmentSensorPayloadDto? _telemetry;
+    private EnvironmentSensorInformationDto? _information;
+    private EnvironmentSensorConfigurationModel _configurationModel = new();
+    private List<string> _validationErrors = [];
+    private Timer? _refreshTimer;
+    private bool _isAlarmActive;
+    private bool _isSelfTestRunning;
+
+    //the serial numbers, versions and self test result are not stored in the database, so they are missing until the first report after a server restart
+    private bool IsWaitingForStatus => _information == null;
+
+    [Parameter, EditorRequired]
+    public Guid EnvironmentSensorId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _environmentSensorManagerService.OnNewTelemetryAdded += OnNewTelemetry;
+        _alarmService.NewDeviceRaisedTheAlarm += OnNewDeviceRaisedTheAlarm;
+        _alarmService.AlarmStopped += OnAlarmChanged;
+        RefreshAlarmState();
+
+        _configurationModel = await _environmentSensorConfigurationService.GetEnvironmentSensorConfigurationAsync(EnvironmentSensorId);
+        _telemetry ??= await _environmentSensorManagerService.GetLatestTelemetryAsync(EnvironmentSensorId);
+        _information = _environmentSensorManagerService.GetInformation(EnvironmentSensorId);
+
+        //keeps the offline state correct when no new reports arrive
+        _refreshTimer = new Timer(_ => _ = InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+    }
+
+    public void Dispose()
+    {
+        _environmentSensorManagerService.OnNewTelemetryAdded -= OnNewTelemetry;
+        _alarmService.NewDeviceRaisedTheAlarm -= OnNewDeviceRaisedTheAlarm;
+        _alarmService.AlarmStopped -= OnAlarmChanged;
+        _refreshTimer?.Dispose();
+    }
+
+    private RenderFragment? GetSensorSettings(EnvironmentSensorSettingGroup group)
+    {
+        return group switch
+        {
+            EnvironmentSensorSettingGroup.Temperature when IsInstalled(EnvironmentSensorModule.ParticleAndGas) => _temperatureSettings,
+            EnvironmentSensorSettingGroup.CarbonDioxide => _carbonDioxideSettings,
+            _ => null
+        };
+    }
+
+    private RenderFragment _temperatureSettings =>
+        @<MudNumericField @bind-Value="_configurationModel.TemperatureOffsetCelsius" @bind-Value:after="OnConfigurationChanged" Step="0.1" HideSpinButtons="true" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentText="°C" HelperText="Added to the SEN55 temperature. Use a negative value if it reads too warm." For="() => _configurationModel.TemperatureOffsetCelsius" />;
+
+    private RenderFragment _carbonDioxideSettings =>
+        @<text>
+            <MudNumericField @bind-Value="_configurationModel.AltitudeMeters" @bind-Value:after="OnConfigurationChanged" Step="50" HideSpinButtons="true" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentText="m" HelperText="Height above sea level. Makes the carbon dioxide reading more accurate." For="() => _configurationModel.AltitudeMeters" />
+            <div>
+                <MudSwitch @bind-Value="_configurationModel.IsAutomaticSelfCalibrationEnabled" @bind-Value:after="OnConfigurationChanged" Color="Color.Primary" Label="Automatic carbon dioxide calibration" />
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Keep it on if the room is aired with fresh outdoor air at least once a week.</MudText>
+            </div>
+        </text>;
+
+    private RenderFragment _particleSensorActions =>
+        @<text>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.CleaningServices" OnClick="() => SendCommandAsync(EnvironmentSensorCommand.StartFanCleaning)">Clean the fan</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlaylistRemove" OnClick="() => SendCommandAsync(EnvironmentSensorCommand.ClearSensorFaults)">Clear faults</MudButton>
+        </text>;
+
+    private RenderFragment _carbonDioxideSensorActions =>
+        @<MudTooltip Placement="Placement.Left" RootStyle="width: 100%;" Style="max-width: 340px;">
+            <TooltipContent>
+                <MudText Typo="Typo.body2">
+                    Runs the self test built into the SCD40. It checks that the sensor works and has a stable power supply. It does not check how accurate the readings are.
+                </MudText>
+                <MudText Typo="Typo.body2" Class="mt-2">
+                    It takes about 15 seconds. The result then appears in the "Self test" row. If it fails, check the wiring and the 3.3 V supply, then test again.
+                </MudText>
+            </TooltipContent>
+            <ChildContent>
+                <MudButton FullWidth="true" Size="Size.Small" Disabled="_isSelfTestRunning" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FactCheck" OnClick="RunSelfTestAsync">Test the sensor</MudButton>
+            </ChildContent>
+        </MudTooltip>;
+
+    private RenderFragment DescribeFaults(EnvironmentSensorModule sensor)
+    {
+        var faults = GetSensorFaults(sensor).ToList();
+
+        if (faults.Count == 0)
+        {
+            return @<text>None</text>;
+        }
+
+        return @<text>
+            @foreach (var fault in faults)
+            {
+                <div class="environment-fault">@fault</div>
+            }
+        </text>;
+    }
+
+    private void OnNewTelemetry(EnvironmentSensorPayloadDto telemetry)
+    {
+        if (telemetry.DeviceId != EnvironmentSensorId)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(() =>
+        {
+            _telemetry = telemetry;
+            _isSelfTestRunning = false;
+            _information = _environmentSensorManagerService.GetInformation(EnvironmentSensorId);
+            StateHasChanged();
+        });
+    }
+
+    private void OnNewDeviceRaisedTheAlarm(Guid deviceId)
+    {
+        OnAlarmChanged();
+    }
+
+    private void OnAlarmChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            RefreshAlarmState();
+            StateHasChanged();
+        });
+    }
+
+    private void RefreshAlarmState()
+    {
+        _isAlarmActive = _alarmService.IsAlarmActive;
+    }
+
+    private void TriggerAlarm()
+    {
+        _alarmService.Trigger(EnvironmentSensorId);
+        RefreshAlarmState();
+    }
+
+    private void ResetAlarm()
+    {
+        _alarmService.ResetAll();
+        RefreshAlarmState();
+    }
+
+    private bool IsOffline()
+    {
+        return _telemetry == null || DateTime.UtcNow - _telemetry.LoggedTimeUTC > _offlineAfter;
+    }
+
+    private List<(EnvironmentMetric Metric, EnvironmentMetricBand Band)> GetRatedMetrics()
+    {
+        if (_telemetry == null)
+        {
+            return [];
+        }
+
+        return EnvironmentMetricCatalog.Sections
+            .SelectMany(x => x.Metrics)
+            .Where(x => x.AffectsOverallStatus)
+            .Select(x => (Metric: x, Band: x.GetBand(_telemetry)))
+            .Where(x => x.Band != null)
+            .Select(x => (x.Metric, x.Band!))
+            .ToList();
+    }
+
+    private EnvironmentSeverity GetStatusSeverity()
+    {
+        return IsOffline() ? EnvironmentSeverity.Neutral : GetRatedMetrics().Select(x => x.Band.Severity).DefaultIfEmpty(EnvironmentSeverity.Neutral).Max();
+    }
+
+    private string GetStatusTitle()
+    {
+        if (_telemetry == null)
+        {
+            return "Waiting for the first report";
+        }
+
+        if (IsOffline())
+        {
+            return "The device is not reporting";
+        }
+
+        if (!IsInstalled(EnvironmentSensorModule.ParticleAndGas) && !IsInstalled(EnvironmentSensorModule.CarbonDioxide))
+        {
+            return "No sensors found";
+        }
+
+        return GetStatusSeverity() switch
+        {
+            EnvironmentSeverity.Good => "Everything is good",
+            EnvironmentSeverity.Moderate => "Acceptable, could be better",
+            EnvironmentSeverity.Poor => "Needs attention",
+            EnvironmentSeverity.Bad => "Bad, act now",
+            _ => "No rated values yet"
+        };
+    }
+
+    private string GetStatusDetails()
+    {
+        if (_telemetry == null)
+        {
+            return "It arrives shortly after the device connects.";
+        }
+
+        if (IsOffline())
+        {
+            return "Check its power and Wi-Fi. The values below are old.";
+        }
+
+        if (!IsInstalled(EnvironmentSensorModule.ParticleAndGas) && !IsInstalled(EnvironmentSensorModule.CarbonDioxide))
+        {
+            return "Neither sensor answers. Check the wiring and power.";
+        }
+
+        if (GetRatedMetrics().Count == 0)
+        {
+            return "The values appear as soon as the sensors deliver them.";
+        }
+
+        var causes = GetRatedMetrics()
+            .Where(x => x.Band.Severity > EnvironmentSeverity.Good)
+            .OrderByDescending(x => x.Band.Severity)
+            .Select(x => $"{x.Metric.Name}: {x.Band.Word.ToLowerInvariant()}")
+            .ToList();
+
+        return causes.Count == 0 ? "All rated values are in their good range." : string.Join(", ", causes);
+    }
+
+    private IEnumerable<string> GetDeviceProblems()
+    {
+        if (_telemetry == null || IsOffline())
+        {
+            return [];
+        }
+
+        var problems = Enum.GetValues<EnvironmentSensorModule>()
+            .Where(IsInstalled)
+            .SelectMany(GetSensorFaults);
+
+        return IsInstalled(EnvironmentSensorModule.ParticleAndGas) && _telemetry.IsUsingBackupTemperature
+            ? problems.Append("Temperature and humidity come from the less accurate SCD40.")
+            : problems;
+    }
+
+    private IEnumerable<string> GetSensorFaults(EnvironmentSensorModule sensor)
+    {
+        return sensor == EnvironmentSensorModule.ParticleAndGas ? GetParticleAndGasSensorFaults() : GetCarbonDioxideSensorFaults();
+    }
+
+    private IEnumerable<string> GetCarbonDioxideSensorFaults()
+    {
+        if (!IsAvailable(EnvironmentSensorModule.CarbonDioxide))
+        {
+            yield return IsWaitingForStatus ? "The SCD40 did not answer at the last report." : "The SCD40 stopped responding. Check its wiring.";
+        }
+
+        if (_information?.CarbonDioxideSelfTestResult == SensorSelfTestResult.Failed)
+        {
+            yield return "The SCD40 failed its self test. Check the wiring and the 3.3 V supply.";
+        }
+    }
+
+    private IEnumerable<string> GetParticleAndGasSensorFaults()
+    {
+        if (_telemetry == null)
+        {
+            yield break;
+        }
+
+        if (!_telemetry.IsParticleSensorAvailable)
+        {
+            yield return IsWaitingForStatus ? "The SEN55 did not answer at the last report." : "The SEN55 stopped responding. Check its wiring.";
+        }
+
+        if (_telemetry.Faults.HasFlag(EnvironmentSensorFaults.FanBlocked))
+        {
+            yield return "The SEN55 fan is blocked or broken. Particle values are not reliable.";
+        }
+
+        if (_telemetry.Faults.HasFlag(EnvironmentSensorFaults.FanSpeed))
+        {
+            yield return "The SEN55 fan speed is out of range. Check the 5 V supply.";
+        }
+
+        if (_telemetry.Faults.HasFlag(EnvironmentSensorFaults.Laser))
+        {
+            yield return "The SEN55 laser failed. Particle values are not reliable.";
+        }
+
+        if (_telemetry.Faults.HasFlag(EnvironmentSensorFaults.GasSensor))
+        {
+            yield return "The SEN55 gas sensor failed. The VOC and NOx values are not reliable.";
+        }
+
+        if (_telemetry.Faults.HasFlag(EnvironmentSensorFaults.TemperatureAndHumidity))
+        {
+            yield return "The SEN55 temperature and humidity sensor failed.";
+        }
+    }
+
+    private bool IsAvailable(EnvironmentSensorModule sensor)
+    {
+        return sensor == EnvironmentSensorModule.ParticleAndGas
+            ? _telemetry?.IsParticleSensorAvailable == true
+            : _telemetry?.IsCarbonDioxideSensorAvailable == true;
+    }
+
+    //a sensor that answered once since the device started is installed, even when it stops responding later
+    private bool IsInstalled(EnvironmentSensorModule sensor)
+    {
+        if (_telemetry == null || IsAvailable(sensor))
+        {
+            return true;
+        }
+
+        var serialNumber = sensor == EnvironmentSensorModule.ParticleAndGas
+            ? _information?.SerialNumber
+            : _information?.CarbonDioxideSensorSerialNumber;
+
+        return !string.IsNullOrEmpty(serialNumber);
+    }
+
+    private bool IsMissing(EnvironmentSensorModule sensor)
+    {
+        return !IsWaitingForStatus && !IsInstalled(sensor);
+    }
+
+    private bool IsSectionVisible(EnvironmentMetricSection section)
+    {
+        return section.RequiredSensor == null
+            ? IsInstalled(EnvironmentSensorModule.ParticleAndGas) || IsInstalled(EnvironmentSensorModule.CarbonDioxide)
+            : IsInstalled(section.RequiredSensor.Value);
+    }
+
+    private string GetSensorStatus(EnvironmentSensorModule sensor)
+    {
+        if (IsWaitingForStatus)
+        {
+            return "Waiting for status";
+        }
+
+        if (IsOffline())
+        {
+            return "Not reporting";
+        }
+
+        if (!IsInstalled(sensor))
+        {
+            return "Not installed";
+        }
+
+        return IsAvailable(sensor) ? "Connected" : "Not responding";
+    }
+
+    private Color GetSensorColor(EnvironmentSensorModule sensor)
+    {
+        if (IsWaitingForStatus || IsOffline() || !IsInstalled(sensor))
+        {
+            return Color.Default;
+        }
+
+        return IsAvailable(sensor) ? Color.Success : Color.Warning;
+    }
+
+    private string GetSelfTestStatus()
+    {
+        if (_isSelfTestRunning)
+        {
+            return "Testing, about 15 seconds";
+        }
+
+        return _information == null ? string.Empty : MiscUtilities.GetDisplayNameAttributeValue(_information.CarbonDioxideSelfTestResult);
+    }
+
+    private string GetFanStatus()
+    {
+        if (_information?.IsFanCleaningActive == true)
+        {
+            return "Cleaning now";
+        }
+
+        if (_telemetry == null || !_telemetry.IsParticleSensorAvailable)
+        {
+            return "Unknown";
+        }
+
+        return (_telemetry.Faults & (EnvironmentSensorFaults.FanBlocked | EnvironmentSensorFaults.FanSpeed)) == EnvironmentSensorFaults.None ? "Running normally" : "Fault";
+    }
+
+    private string GetUptime(long seconds)
+    {
+        var uptime = TimeSpan.FromSeconds(seconds);
+
+        return uptime.TotalDays >= 1 ? $"{(int)uptime.TotalDays} d {uptime.Hours} h" : $"{uptime.Hours} h {uptime.Minutes} min";
+    }
+
+    private async Task OnConfigurationChanged()
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        if (!MiscUtilities.ValidateModel(_configurationModel, out var validationResults))
+        {
+            _validationErrors = validationResults.Select(x => x.ErrorMessage ?? "Invalid value").ToList();
+            return;
+        }
+
+        _validationErrors = await _environmentSensorConfigurationService.UpdateConfigurationAsync(_configurationModel)
+            ? []
+            : ["The device configuration could not be updated."];
+    }
+
+    //the device sends its next report only after the test is finished
+    private async Task RunSelfTestAsync()
+    {
+        _isSelfTestRunning = await SendCommandAsync(EnvironmentSensorCommand.RunCarbonDioxideSelfTest);
+    }
+
+    private async Task<bool> SendCommandAsync(EnvironmentSensorCommand command)
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return false;
+        }
+
+        if (_deviceCommandDispatcher.TryEnqueueCommand(EnvironmentSensorId, (byte)command))
+        {
+            _snackbar.Add("Command Queued", Severity.Info);
+            return true;
+        }
+
+        _snackbar.Add("The device is not connected.", Severity.Error);
+        return false;
+    }
+}

@@ -8,5 +8,7 @@ namespace Homewatch.Contracts.Dtos.DeviceDtos
         public DeviceCommand Command { get; init; }
 
         public List<DeviceEspConfigDto>? Config { get; init; }
+
+        public byte? DeviceSpecificCommand { get; init; }
     }
 }

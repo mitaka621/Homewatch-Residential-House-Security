@@ -19,13 +19,16 @@ namespace Homewatch.Core.Services.Devices
         private readonly IActiveCameraConnections _activeCameraConnections;
         private readonly IDeviceTypeRepository _deviceTypeRepository;
         private readonly ICameraConfigurationRepository _cameraConfigurationRepository;
-        private readonly ICameraCommandDispatcher _cameraCommandDispatcher;
+        private readonly ActiveDeviceConnections _activeDeviceConnections;
         private readonly ISmokeAlarmDetectorConfigurationRepository _smokeAlarmDetectorConfigurationRepository;
         private readonly ISmokeAlarmTelemetryRepository _smokeAlarmTelemetryRepository;
         private readonly ICameraRepository _cameraRepository;
         private readonly ISmokeAlarmRepository _smokeAlarmRepository;
         private readonly IWaterLeakDetectorConfigurationRepository _waterLeakDetectorConfigurationRepository;
         private readonly IWaterLeakDetectorRepository _waterLeakDetectorRepository;
+        private readonly IEnvironmentSensorConfigurationRepository _environmentSensorConfigurationRepository;
+        private readonly IEnvironmentSensorRepository _environmentSensorRepository;
+        private readonly IAlarmService _alarmService;
 
         public DeviceService(
             IDeviceRepository deviceRepository,
@@ -36,13 +39,16 @@ namespace Homewatch.Core.Services.Devices
             IActiveCameraConnections activeCameraConnections,
             IDeviceTypeRepository deviceTypeRepository,
             ICameraConfigurationRepository cameraConfigurationRepository,
-            ICameraCommandDispatcher cameraCommandDispatcher,
+            ActiveDeviceConnections activeDeviceConnections,
             ISmokeAlarmDetectorConfigurationRepository smokeAlarmDetectorConfigurationRepository,
             ISmokeAlarmTelemetryRepository smokeAlarmTelemetryRepository,
             ICameraRepository cameraRepository,
             ISmokeAlarmRepository smokeAlarmRepository,
             IWaterLeakDetectorConfigurationRepository waterLeakDetectorConfigurationRepository,
-            IWaterLeakDetectorRepository waterLeakDetectorRepository)
+            IWaterLeakDetectorRepository waterLeakDetectorRepository,
+            IEnvironmentSensorConfigurationRepository environmentSensorConfigurationRepository,
+            IEnvironmentSensorRepository environmentSensorRepository,
+            IAlarmService alarmService)
         {
             _deviceRepository = deviceRepository;
             _mapper = mapper;
@@ -50,13 +56,16 @@ namespace Homewatch.Core.Services.Devices
             _activeCameraConnections = activeCameraConnections;
             _deviceTypeRepository = deviceTypeRepository;
             _cameraConfigurationRepository = cameraConfigurationRepository;
-            _cameraCommandDispatcher = cameraCommandDispatcher;
+            _activeDeviceConnections = activeDeviceConnections;
             _smokeAlarmDetectorConfigurationRepository = smokeAlarmDetectorConfigurationRepository;
             _smokeAlarmTelemetryRepository = smokeAlarmTelemetryRepository;
             _cameraRepository = cameraRepository;
             _smokeAlarmRepository = smokeAlarmRepository;
             _waterLeakDetectorConfigurationRepository = waterLeakDetectorConfigurationRepository;
             _waterLeakDetectorRepository = waterLeakDetectorRepository;
+            _environmentSensorConfigurationRepository = environmentSensorConfigurationRepository;
+            _environmentSensorRepository = environmentSensorRepository;
+            _alarmService = alarmService;
         }
 
 
@@ -82,6 +91,9 @@ namespace Homewatch.Core.Services.Devices
                     break;
                 case DeviceTypeCategories.WaterLeak:
                     await _waterLeakDetectorConfigurationRepository.AddDefaultWaterLeakConfigurationToDeviceAsync(deviceId, uow);
+                    break;
+                case DeviceTypeCategories.EnvironmentSensor:
+                    await _environmentSensorConfigurationRepository.AddDefaultEnvironmentSensorConfigurationToDeviceAsync(deviceId, uow);
                     break;
                 default:
                     break;
@@ -152,6 +164,27 @@ namespace Homewatch.Core.Services.Devices
                                 UpdatedAt = x.UpdatedAt
                             }).ToList());
                         break;
+                    case DeviceTypeCategories.EnvironmentSensor:
+                        var environmentSensors = await _environmentSensorRepository.GetAllEnvironmentSensorsWithTypeAndLatestTelemetryAsync(filterModel);
+
+                        result.EnvironmentSensors = environmentSensors.GroupBy(x => x.DeviceType)
+                            .ToDictionary(g => _mapper.Map<DeviceTypeDisplayModel>(g.Key!), g => g.Select(x => new EnvironmentSensorDisplayModel()
+                            {
+                                TemperatureCelsius = x.LatestTelemetry?.TemperatureCelsius,
+                                HumidityPercent = x.LatestTelemetry?.HumidityPercent,
+                                CarbonDioxidePartsPerMillion = x.LatestTelemetry?.CarbonDioxidePartsPerMillion,
+                                ParticleMassPm2p5 = x.LatestTelemetry?.ParticleMassPm2p5,
+                                ActiveAlerts = x.LatestTelemetry?.ActiveAlerts ?? EnvironmentAlerts.None,
+                                LatestCommunicationTime = x.LatestTelemetry?.LoggedTimeUTC,
+                                CreatedAt = x.CreatedAt,
+                                Fingerprint = x.Fingerprint,
+                                Id = x.Id,
+                                Ipv4Address = x.Ipv4Address,
+                                Name = x.Name,
+                                PairStatus = x.PairStatus,
+                                UpdatedAt = x.UpdatedAt
+                            }).ToList());
+                        break;
                     default:
                         throw new NotImplementedException($"Device category {category} is not implemented in GetAllDevicesByTypeAsync.");
                 }
@@ -183,7 +216,7 @@ namespace Homewatch.Core.Services.Devices
 
             if (newStatus == DevicePairStatus.Removed)
             {
-                _cameraCommandDispatcher.RemoveCamera(cameraId);
+                _alarmService.RemoveDevice(cameraId);
             }
         }
 
@@ -208,7 +241,7 @@ namespace Homewatch.Core.Services.Devices
         public async Task<bool> DeleteDeviceAsync(Guid deviceId)
         {
             InvalidateCamera(deviceId);
-            _cameraCommandDispatcher.RemoveCamera(deviceId);
+            _alarmService.RemoveDevice(deviceId);
             return await _deviceRepository.DeleteDeviceAsync(deviceId);
         }
 
@@ -222,7 +255,9 @@ namespace Homewatch.Core.Services.Devices
         {
             _cameraFramesManagerService.CloseProcessedFramesCameraChannel(cameraId);
 
-            _activeCameraConnections.TryDisconnect(cameraId);
+            _activeCameraConnections.TryRemove(cameraId);
+
+            _activeDeviceConnections.Disconnect(cameraId);
         }
     }
 }

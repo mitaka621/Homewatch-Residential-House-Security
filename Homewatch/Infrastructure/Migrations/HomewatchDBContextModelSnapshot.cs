@@ -289,6 +289,158 @@ namespace Homewatch.Infrastructure.Migrations
                     b.ToTable("EmailNotificationSettings");
                 });
 
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.EnvironmentSensorConfiguration", b =>
+                {
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AltitudeMeters")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("AreCarbonDioxideAlertsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AreHumidityAlertsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AreNitrogenOxideAlertsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AreParticleMassPm10AlertsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AreParticleMassPm2p5AlertsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AreTemperatureAlertsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AreVolatileOrganicCompoundAlertsEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("FanCleaningIntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsAutomaticSelfCalibrationEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<double>("MaximumCarbonDioxidePartsPerMillion")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaximumHumidityPercent")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaximumNitrogenOxideIndex")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaximumParticleMassPm10")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaximumParticleMassPm2p5")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaximumTemperatureCelsius")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MaximumVolatileOrganicCompoundIndex")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MinimumHumidityPercent")
+                        .HasColumnType("float");
+
+                    b.Property<double>("MinimumTemperatureCelsius")
+                        .HasColumnType("float");
+
+                    b.Property<double>("TemperatureOffsetCelsius")
+                        .HasColumnType("float");
+
+                    b.HasKey("DeviceId");
+
+                    b.ToTable("EnvironmentSensorConfigurations");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.EnvironmentTelemetry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ActiveAlerts")
+                        .HasColumnType("int");
+
+                    b.Property<double?>("CarbonDioxidePartsPerMillion")
+                        .HasColumnType("float");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("Faults")
+                        .HasColumnType("bigint");
+
+                    b.Property<double?>("HumidityPercent")
+                        .HasColumnType("float");
+
+                    b.Property<bool>("IsCarbonDioxideSensorAvailable")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsParticleSensorAvailable")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsUsingBackupTemperature")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("LoggedTimeUTC")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double?>("NitrogenOxideIndex")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ParticleCountPm0p5")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ParticleCountPm1")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ParticleCountPm10")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ParticleCountPm2p5")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ParticleCountPm4")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ParticleMassPm1")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ParticleMassPm10")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ParticleMassPm2p5")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("ParticleMassPm4")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("TemperatureCelsius")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("TypicalParticleSizeMicrometers")
+                        .HasColumnType("float");
+
+                    b.Property<long>("UptimeSeconds")
+                        .HasColumnType("bigint");
+
+                    b.Property<double?>("VolatileOrganicCompoundIndex")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "LoggedTimeUTC");
+
+                    b.ToTable("EnvironmentTelemetry");
+                });
+
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.ExportedVideo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -387,8 +539,8 @@ namespace Homewatch.Infrastructure.Migrations
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("Icon")
                         .IsRequired()
@@ -400,8 +552,8 @@ namespace Homewatch.Infrastructure.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("NotificationType")
                         .HasColumnType("int");
@@ -918,6 +1070,28 @@ namespace Homewatch.Infrastructure.Migrations
                     b.Navigation("DeviceType");
                 });
 
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.EnvironmentSensorConfiguration", b =>
+                {
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.EnvironmentTelemetry", b =>
+                {
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
+                        .WithMany("EnvironmentTelemetries")
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.ExportedVideo", b =>
                 {
                     b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Camera")
@@ -1099,6 +1273,8 @@ namespace Homewatch.Infrastructure.Migrations
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.Device", b =>
                 {
                     b.Navigation("CameraConfiguration");
+
+                    b.Navigation("EnvironmentTelemetries");
 
                     b.Navigation("PreprovisionAttempts");
 

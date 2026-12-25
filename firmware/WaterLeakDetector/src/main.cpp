@@ -17,7 +17,8 @@
 static constexpr size_t DETECTOR_PAYLOAD_LEN = 18;
 
 RTC_DATA_ATTR static uint32_t _bootCount = 0;
-RTC_DATA_ATTR static uint32_t _secondsSinceReport = 0;
+RTC_DATA_ATTR static time_t _lastReportAt = 0;
+RTC_DATA_ATTR static time_t _routineWakeAt = 0;
 RTC_DATA_ATTR static bool _leakActive = false;
 RTC_DATA_ATTR static bool _leakDetectedPending = false;
 RTC_DATA_ATTR static bool _leakClearPending = false;
@@ -257,6 +258,15 @@ static bool SendEvent(LeakEvent event, float percent, float volts, float chargeS
 
 static void Sleep(uint32_t seconds)
 {
+  if (_radioStarted)
+  {
+    delay(NETWORK_SETTLE_MS);
+    DEBUG_PRINT(String("Radio settle ") + NETWORK_SETTLE_MS + " ms done, powering Wi-Fi down");
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+    _radioStarted = false;
+  }
+
   uint64_t wakeMask = 1ULL << RESET_BUTTON_PIN;
 
   // While a leak is active the rope is left unpowered so no current flows through
@@ -277,18 +287,6 @@ static void Sleep(uint32_t seconds)
 
   esp_sleep_enable_ext1_wakeup(wakeMask, ESP_EXT1_WAKEUP_ANY_LOW);
 
-  const uint32_t awakeSeconds = millis() / 1000UL;
-  _secondsSinceReport += seconds + awakeSeconds;
-
-  if (_radioStarted)
-  {
-    delay(NETWORK_SETTLE_MS);
-    DEBUG_PRINT(String("Radio settle ") + NETWORK_SETTLE_MS + " ms done, powering Wi-Fi down");
-    WiFi.disconnect(true);
-    WiFi.mode(WIFI_OFF);
-    _radioStarted = false;
-  }
-
   battery_gauge::PrepareForSleep();
 
   esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL);
@@ -301,6 +299,12 @@ static void Sleep(uint32_t seconds)
   }
 
   esp_deep_sleep_start();
+}
+
+static void SleepForRoutineInterval()
+{
+  _routineWakeAt = time(nullptr) + SLEEP_INTERVAL_SECONDS;
+  Sleep(SLEEP_INTERVAL_SECONDS);
 }
 
 static void ReportAndSleep(LeakEvent event, const RopeReading &reading)
@@ -317,7 +321,7 @@ static void ReportAndSleep(LeakEvent event, const RopeReading &reading)
 
   if (delivered)
   {
-    _secondsSinceReport = 0;
+    _lastReportAt = time(nullptr);
 
     if (event == LeakEvent::LeakDetected)
       _leakDetectedPending = false;
@@ -326,7 +330,7 @@ static void ReportAndSleep(LeakEvent event, const RopeReading &reading)
       _leakClearPending = false;
   }
 
-  Sleep(SLEEP_INTERVAL_SECONDS);
+  SleepForRoutineInterval();
 }
 
 static void StartLeak(const RopeReading &reading)
@@ -357,22 +361,6 @@ static void ReportWithFreshReading(LeakEvent event)
 static LeakEvent RoutineEvent()
 {
   return battery_gauge::IsCharging() ? LeakEvent::BatteryCharging : LeakEvent::None;
-}
-
-static void HandleRopeWake()
-{
-  const RopeReading reading = rope_sensor::Measure();
-
-  DEBUG_PRINT(String("Rope wake: ") + reading.senseMillivolts + " mV, wet=" + reading.wet);
-
-  if (!reading.wet)
-  {
-    DEBUG_PRINT("Rope reads dry after settling, treating the wake as spurious");
-    Sleep(SLEEP_INTERVAL_SECONDS);
-    return;
-  }
-
-  StartLeak(reading);
 }
 
 static void HandleLeakCheckWake()
@@ -423,16 +411,41 @@ static void HandleTimerWake()
   }
 
   const bool charging = battery_gauge::IsCharging();
-  const bool welfareDue = _secondsSinceReport >= WELFARE_INTERVAL_SECONDS;
+  const bool welfareDue = (time(nullptr) - _lastReportAt) >= WELFARE_INTERVAL_SECONDS;
 
   if (!charging && !welfareDue)
   {
     DEBUG_PRINT("Nothing to report this wake");
-    Sleep(SLEEP_INTERVAL_SECONDS);
+    SleepForRoutineInterval();
     return;
   }
 
   ReportWithFreshReading(charging ? LeakEvent::BatteryCharging : LeakEvent::BatteryWelfare);
+}
+
+static void HandleRopeWake()
+{
+  const RopeReading reading = rope_sensor::Measure();
+
+  DEBUG_PRINT(String("Rope wake: ") + reading.senseMillivolts + " mV, wet=" + reading.wet);
+
+  if (reading.wet)
+  {
+    StartLeak(reading);
+    return;
+  }
+
+  const time_t now = time(nullptr);
+
+  if (now >= _routineWakeAt)
+  {
+    DEBUG_PRINT("Rope reads dry, the routine wake is due");
+    HandleTimerWake();
+    return;
+  }
+
+  DEBUG_PRINT("Rope reads dry after settling, treating the wake as spurious");
+  Sleep(_routineWakeAt - now);
 }
 
 static void HandleButtonWake()
@@ -502,7 +515,7 @@ static void HandleColdBoot()
   if (!provision_ap::begin())
   {
     DEBUG_PRINT("Failed to start the setup access point, sleeping instead");
-    Sleep(SLEEP_INTERVAL_SECONDS);
+    SleepForRoutineInterval();
     return;
   }
 

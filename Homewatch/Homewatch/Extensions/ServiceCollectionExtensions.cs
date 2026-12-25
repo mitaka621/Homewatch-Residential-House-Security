@@ -90,6 +90,12 @@ namespace Homewatch.Extensions
             services.AddSingleton<IWaterLeakTelemetryRepository, WaterLeakTelemetryRepository>();
             services.AddSingleton<IWaterLeakDetectorConfigurationService, WaterLeakDetectorConfigurationService>();
             services.AddSingleton<IWaterLeakDetectorRepository, WaterLeakDetectorRepository>();
+            services.AddSingleton<IEnvironmentSensorConfigurationRepository, EnvironmentSensorConfigurationRepository>();
+            services.AddSingleton<IEnvironmentSensorManagerService, EnvironmentSensorManagerService>();
+            services.AddSingleton<IEnvironmentTelemetryRepository, EnvironmentTelemetryRepository>();
+            services.AddSingleton<IEnvironmentSensorConfigurationService, EnvironmentSensorConfigurationService>();
+            services.AddSingleton<IEnvironmentSensorRepository, EnvironmentSensorRepository>();
+            services.AddSingleton<IEnvironmentAlertEvaluator, EnvironmentAlertEvaluator>();
             services.AddSingleton<ISecureHandshake, SecureHandshake>();
             services.AddSingleton<IRemoteStorageTargetRepository, RemoteStorageTargetRepository>();
             services.AddSingleton<ISmbConnectionService, SmbConnectionService>();
@@ -108,15 +114,15 @@ namespace Homewatch.Extensions
             services.AddSingleton<IVideoExportCanceller>(sp => sp.GetRequiredService<VideoExportEncoderService>());
             services.AddHostedService(sp => sp.GetRequiredService<VideoExportEncoderService>());
 
-            services.AddSingleton<CameraSessionHandler>();
-            services.AddSingleton<SmokeAlarmSessionHandler>();
-            services.AddSingleton<WaterLeakSessionHandler>();
-            services.AddSingleton<IDeviceSessionHandler>(sp => sp.GetRequiredService<CameraSessionHandler>());
-            services.AddSingleton<IDeviceSessionHandler>(sp => sp.GetRequiredService<SmokeAlarmSessionHandler>());
-            services.AddSingleton<IDeviceSessionHandler>(sp => sp.GetRequiredService<WaterLeakSessionHandler>());
-            services.AddSingleton<ICameraCommandDispatcher>(sp => sp.GetRequiredService<CameraSessionHandler>());
-            services.AddSingleton<ISmokeAlarmCommandDispatcher>(sp => sp.GetRequiredService<SmokeAlarmSessionHandler>());
-            services.AddSingleton<IWaterLeakCommandDispatcher>(sp => sp.GetRequiredService<WaterLeakSessionHandler>());
+            services.AddSingleton<ActiveDeviceConnections>();
+            services.AddSingleton<IDeviceCommandDispatcher, DeviceCommandDispatcher>();
+            services.AddSingleton<IDeviceSessionRunner, DeviceSessionRunner>();
+            services.AddSingleton<IDeviceSessionHandler, CameraSessionHandler>();
+            services.AddSingleton<IDeviceSessionHandler, SmokeAlarmSessionHandler>();
+            services.AddSingleton<IDeviceSessionHandler, WaterLeakSessionHandler>();
+            services.AddSingleton<IDeviceSessionHandler, EnvironmentSensorSessionHandler>();
+
+            services.AddSingleton<IAlarmService, AlarmService>();
 
             services.AddSingleton<CameraSecurityCoordinator>();
             services.AddSingleton<ICameraSecurityCoordinator>(sp => sp.GetRequiredService<CameraSecurityCoordinator>());
