@@ -13,9 +13,14 @@ namespace Homewatch.Core.Services.Telemetry
             _cameraTelemetryRepository = cameraTelemetryRepository;
         }
 
-        public Task<CameraTelemetryAveragesDto> GetLastTwoHoursAveragesAsync(Guid cameraId)
+        public Task<CameraTelemetryAveragesDto> GetAveragesAsync(Guid cameraId, DateTime startUtc, DateTime endUtc)
         {
-            return _cameraTelemetryRepository.GetAveragesAsync(cameraId, DateTime.UtcNow.AddHours(-2));
+            return _cameraTelemetryRepository.GetAveragesAsync(cameraId, startUtc, endUtc);
+        }
+
+        public IAsyncEnumerable<CameraTelemetrySampleDto> GetHistoryAsync(Guid cameraId, DateTime startUtc, DateTime endUtc)
+        {
+            return _cameraTelemetryRepository.GetHistoryAsync(cameraId, startUtc, endUtc);
         }
     }
 }

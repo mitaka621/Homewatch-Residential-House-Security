@@ -62,6 +62,23 @@ namespace Homewatch.Infrastructure.Repositories
             return result;
         }
 
+        public async Task<List<RecordedVideoHourDto>> GetRecordedVideoPerHourAsync(DateTime startUtc)
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+            return await db.VideoChunks
+                .AsNoTracking()
+                .Where(x => x.ChunkStartTime >= startUtc)
+                .GroupBy(x => new { x.DeviceId, Hour = EF.Functions.DateDiffMinute(startUtc, x.ChunkStartTime) / 60 })
+                .Select(x => new RecordedVideoHourDto
+                {
+                    DeviceId = x.Key.DeviceId,
+                    StartUtc = startUtc.AddHours(x.Key.Hour),
+                    SizeInMB = x.Sum(y => y.SizeInMB)
+                })
+                .ToListAsync();
+        }
+
         public async Task<List<ExpiredVideoChunkDto>> GetExpiredVideoChunksAsync(DateTime expirationCutoffUtc)
         {
             await using var db = await _dbContextFactory.CreateDbContextAsync();

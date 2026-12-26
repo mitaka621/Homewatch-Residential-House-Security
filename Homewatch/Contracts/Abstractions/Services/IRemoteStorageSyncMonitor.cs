@@ -6,6 +6,8 @@ namespace Homewatch.Contracts.Abstractions.Services
     {
         RemoteStorageSyncStatusDto? GetSyncStatus(Guid targetId);
 
+        List<RemoteStorageSyncStatusDto> GetSyncStatuses();
+
         List<CameraRecordingRateDto> GetCameraRecordingRates();
     }
 }

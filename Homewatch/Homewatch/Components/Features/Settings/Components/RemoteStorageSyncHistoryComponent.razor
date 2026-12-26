@@ -1,0 +1,76 @@
+@using Homewatch.Contracts.Dtos.RemoteStorageDtos
+
+@inject IRemoteStorageService _remoteStorageService
+
+<div class="sync-history">
+    <SmoothLineChart @ref="_loadChart" Title="Sync load" Series="_loadHistory" Size="ChartSize.Small" IsInline="true" OnTimeRangeChanged="LoadLoadHistoryAsync" />
+    <SmoothLineChart @ref="_pendingChunksChart" Title="Chunks waiting" Series="_pendingChunksHistory" Size="ChartSize.Small" IsInline="true" OnTimeRangeChanged="LoadPendingChunksHistoryAsync" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid TargetId { get; set; }
+
+    [Parameter, EditorRequired]
+    public RemoteStorageSyncStatusDto? SyncStatus { get; set; }
+
+    private readonly TimeSpan _appendInterval = TimeSpan.FromMinutes(1);
+    private readonly TimeSpan _syncStoppedAfter = TimeSpan.FromMinutes(3);
+
+    private SmoothLineChart? _loadChart;
+    private SmoothLineChart? _pendingChunksChart;
+    private List<SmoothLineChartSeries> _loadHistory = [];
+    private List<SmoothLineChartSeries> _pendingChunksHistory = [];
+    private DateTime _lastAppendedUtc;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var now = DateTime.UtcNow;
+
+        if (SyncStatus == null
+            || SyncStatus.State == RemoteStorageSyncState.Measuring
+            || _loadChart == null
+            || _pendingChunksChart == null
+            || now - _lastAppendedUtc < _appendInterval)
+        {
+            return;
+        }
+
+        _lastAppendedUtc = now;
+
+        double? loadPercent = SyncStatus.LoadPercent;
+        double? pendingChunkCount = SyncStatus.PendingChunkCount;
+
+        await _loadChart.AppendAsync(now, [loadPercent]);
+        await _pendingChunksChart.AppendAsync(now, [pendingChunkCount]);
+    }
+
+    private async Task LoadLoadHistoryAsync(TimeRange timeRange)
+    {
+        _loadHistory = [await LoadSeriesAsync(timeRange, "Sync load", "%", 1, x => x.LoadPercent)];
+    }
+
+    private async Task LoadPendingChunksHistoryAsync(TimeRange timeRange)
+    {
+        _pendingChunksHistory = [await LoadSeriesAsync(timeRange, "Chunks waiting", string.Empty, 0, x => x.PendingChunkCount)];
+    }
+
+    private async Task<SmoothLineChartSeries> LoadSeriesAsync(
+        TimeRange timeRange,
+        string name,
+        string unit,
+        int decimalPlaces,
+        Func<RemoteStorageSyncSampleDto, double> getValue)
+    {
+        var samples = await _remoteStorageService.GetSyncHistoryAsync(TargetId, timeRange.StartUtc, timeRange.EndUtc);
+
+        return new SmoothLineChartSeries
+        {
+            Name = name,
+            Unit = unit,
+            DecimalPlaces = decimalPlaces,
+            MaximumGap = _syncStoppedAfter,
+            Points = samples.Select(x => new SmoothLineChartPoint(MiscUtilities.GetUnixMilliseconds(x.TimestampUtc), getValue(x))).ToList()
+        };
+    }
+}

@@ -1,0 +1,74 @@
+@implements IAsyncDisposable
+
+@inject IJSRuntime _jsRuntime
+
+<div class="bar-chart">
+    <div class="bar-chart-canvas" @ref="_chartElement" role="img" aria-label="@Description"></div>
+    @if (IsLoading)
+    {
+        <div class="bar-chart-message">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="MudBlazor.Size.Medium" />
+        </div>
+    }
+    else if (Bars.All(x => x.Value == 0))
+    {
+        <div class="bar-chart-message">No data for this period</div>
+    }
+</div>
+
+@code {
+    private ElementReference _chartElement;
+    private IReadOnlyList<BarChartBar>? _renderedBars;
+    private bool _isDisposed;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BarChartBar> Bars { get; set; } = [];
+
+    [Parameter]
+    public string Description { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Unit { get; set; } = string.Empty;
+
+    [Parameter]
+    public int DecimalPlaces { get; set; } = 1;
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsLoading || _isDisposed || Bars.Count == 0 || ReferenceEquals(Bars, _renderedBars))
+        {
+            return;
+        }
+
+        _renderedBars = Bars;
+
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync("barChart.render", _chartElement, new { Unit, DecimalPlaces }, Bars);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+
+        if (_renderedBars == null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync("barChart.dispose", _chartElement);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

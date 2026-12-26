@@ -1,5 +1,6 @@
 ﻿using MapsterMapper;
 using Homewatch.Contracts.Abstractions.Repositories;
+using Homewatch.Contracts.Dtos.DeviceDtos;
 using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos;
 using Homewatch.Infrastructure.Data;
 using Homewatch.Infrastructure.Data.Entities;
@@ -39,6 +40,23 @@ namespace Homewatch.Infrastructure.Repositories
                 .FirstOrDefaultAsync();
 
             return latestTelemetry;
+        }
+
+        public async Task<List<BatteryReadingDto>> GetBatteryHistoryAsync(Guid deviceId, DateTime startUtc, DateTime endUtc)
+        {
+            await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+
+            return await dbContext.SmokeAlarmTelemetry
+                .AsNoTracking()
+                .Where(x => x.DeviceId == deviceId && x.LoggedTimeUTC >= startUtc && x.LoggedTimeUTC <= endUtc)
+                .OrderBy(x => x.LoggedTimeUTC)
+                .Select(x => new BatteryReadingDto
+                {
+                    LoggedTimeUTC = x.LoggedTimeUTC,
+                    StateOfChargePercent = x.BatterySOCPercent,
+                    Voltage = x.BatteryVoltage
+                })
+                .ToListAsync();
         }
     }
 }

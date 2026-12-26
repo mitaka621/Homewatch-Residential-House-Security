@@ -69,6 +69,11 @@ namespace Homewatch.Core.Services.Devices
             return (await _environmentTelemetryRepository.GetLatestTelemetryAsync(deviceId, 1)).FirstOrDefault();
         }
 
+        public IAsyncEnumerable<EnvironmentSensorPayloadDto> GetTelemetryHistoryAsync(Guid deviceId, DateTime startUtc, DateTime endUtc)
+        {
+            return _environmentTelemetryRepository.GetTelemetryHistoryAsync(deviceId, startUtc, endUtc);
+        }
+
         public EnvironmentSensorInformationDto? GetInformation(Guid deviceId)
         {
             return _information.GetValueOrDefault(deviceId);

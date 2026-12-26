@@ -3,11 +3,17 @@
 html,
 body {
   font-family: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+html {
   overflow-x: hidden;
 }
 
-html:has(.mud-overlay-dialog),
-body:has(.mud-overlay-dialog) {
+body {
+  overflow: clip visible !important;
+}
+
+html:has(.mud-overlay-dialog) {
   overflow: hidden !important;
 }
 

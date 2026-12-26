@@ -40,5 +40,40 @@ namespace Homewatch.Infrastructure.Repositories
 
             return _mapper.Map<List<EnvironmentSensorPayloadDto>>(latestTelemetry);
         }
+
+        public async IAsyncEnumerable<EnvironmentSensorPayloadDto> GetTelemetryHistoryAsync(Guid deviceId, DateTime startUtc, DateTime endUtc)
+        {
+            await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+
+            var history = dbContext.EnvironmentTelemetry
+                .AsNoTracking()
+                .Where(x => x.DeviceId == deviceId && x.LoggedTimeUTC >= startUtc && x.LoggedTimeUTC <= endUtc)
+                .OrderBy(x => x.LoggedTimeUTC)
+                .Select(x => new EnvironmentSensorPayloadDto
+                {
+                    LoggedTimeUTC = x.LoggedTimeUTC,
+                    CarbonDioxidePartsPerMillion = x.CarbonDioxidePartsPerMillion,
+                    TemperatureCelsius = x.TemperatureCelsius,
+                    HumidityPercent = x.HumidityPercent,
+                    ParticleMassPm1 = x.ParticleMassPm1,
+                    ParticleMassPm2p5 = x.ParticleMassPm2p5,
+                    ParticleMassPm4 = x.ParticleMassPm4,
+                    ParticleMassPm10 = x.ParticleMassPm10,
+                    ParticleCountPm0p5 = x.ParticleCountPm0p5,
+                    ParticleCountPm1 = x.ParticleCountPm1,
+                    ParticleCountPm2p5 = x.ParticleCountPm2p5,
+                    ParticleCountPm4 = x.ParticleCountPm4,
+                    ParticleCountPm10 = x.ParticleCountPm10,
+                    TypicalParticleSizeMicrometers = x.TypicalParticleSizeMicrometers,
+                    VolatileOrganicCompoundIndex = x.VolatileOrganicCompoundIndex,
+                    NitrogenOxideIndex = x.NitrogenOxideIndex
+                })
+                .AsAsyncEnumerable();
+
+            await foreach (var telemetry in history)
+            {
+                yield return telemetry;
+            }
+        }
     }
 }

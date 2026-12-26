@@ -1,0 +1,14 @@
+.chart-time-range ::deep .chart-period-select {
+    width: 116px;
+}
+
+.chart-time-range ::deep .chart-period-select .mud-input-slot {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 0.8125rem;
+}
+
+.chart-time-range ::deep .chart-range-button {
+    text-transform: none;
+    white-space: nowrap;
+}

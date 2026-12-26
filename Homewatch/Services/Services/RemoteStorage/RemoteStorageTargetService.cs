@@ -15,6 +15,7 @@ namespace Homewatch.Core.Services.RemoteStorage
         private readonly IRemoteStorageTargetRepository _remoteStorageTargetRepository;
         private readonly ISmbConnectionService _smbConnectionService;
         private readonly IRemoteStorageSyncController _remoteStorageSyncController;
+        private readonly IRemoteStorageSyncSampleRepository _remoteStorageSyncSampleRepository;
         private readonly ILogger<RemoteStorageTargetService> _logger;
         private readonly TimeSpan _verificationTimeout;
 
@@ -22,12 +23,14 @@ namespace Homewatch.Core.Services.RemoteStorage
             IRemoteStorageTargetRepository remoteStorageTargetRepository,
             ISmbConnectionService smbConnectionService,
             IRemoteStorageSyncController remoteStorageSyncController,
+            IRemoteStorageSyncSampleRepository remoteStorageSyncSampleRepository,
             IConfiguration configuration,
             ILogger<RemoteStorageTargetService> logger)
         {
             _remoteStorageTargetRepository = remoteStorageTargetRepository;
             _smbConnectionService = smbConnectionService;
             _remoteStorageSyncController = remoteStorageSyncController;
+            _remoteStorageSyncSampleRepository = remoteStorageSyncSampleRepository;
             _logger = logger;
 
             _verificationTimeout = TimeSpan.FromSeconds(int.Parse(
@@ -204,6 +207,11 @@ namespace Homewatch.Core.Services.RemoteStorage
             }
 
             return true;
+        }
+
+        public Task<List<RemoteStorageSyncSampleDto>> GetSyncHistoryAsync(Guid targetId, DateTime startUtc, DateTime endUtc)
+        {
+            return _remoteStorageSyncSampleRepository.GetHistoryAsync(targetId, startUtc, endUtc);
         }
 
         private string NormalizeSharePath(string sharePath)

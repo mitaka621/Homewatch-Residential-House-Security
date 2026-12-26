@@ -1,10 +1,12 @@
 @using Homewatch.Contracts.Dtos.TelemetryDtos
+@using MudBlazor.Services
 
-@implements IDisposable
+@implements IAsyncDisposable
 
 @inject ICameraLiveTelemetry _liveTelemetry
 @inject ICameraStatusNotifier _statusNotifier
 @inject ICameraTelemetryQueryService _telemetryQueryService
+@inject IBrowserViewportService _browserViewportService
 
 <MudDialog>
     <TitleContent>
@@ -14,41 +16,69 @@
         </MudStack>
     </TitleContent>
     <DialogContent>
-        <MudSimpleTable Dense="true" Hover="true" Bordered="true" Class="mb-2">
-            <thead>
-                <tr>
-                    <th>Metric</th>
-                    <th style="text-align:right">Last 2h (avg)</th>
-                    <th style="text-align:right">Realtime</th>
-                </tr>
-            </thead>
-            <tbody>
-                @RenderRow("Frame resolution", "-", FrameResolutionRealtime())
-                @RenderRow("Frames per second", $"{_averages.AvgFps:0.0}", _latest != null ? $"{_latest.Fps:0.0}" : "-")
-                @RenderRow("Capture (ms)", $"{_averages.AvgCaptureMs:0}", _latest != null ? $"{_latest.AvgCaptureMs}/{_latest.MaxCaptureMs}" : "-")
-                @RenderRow("Encrypt (ms)", $"{_averages.AvgEncryptMs:0}", _latest != null ? $"{_latest.AvgEncryptMs}/{_latest.MaxEncryptMs}" : "-")
-                @RenderRow("Send (ms)", $"{_averages.AvgSendMs:0}", _latest != null ? $"{_latest.AvgSendMs}/{_latest.MaxSendMs}" : "-")
-                @RenderRow("Frame size (KB)", $"{_averages.AvgFrameKB:0}", _latest != null ? $"{_latest.AvgFrameKB}/{_latest.MaxFrameKB}" : "-")
-                @RenderRow("Buffer ready (%)", $"{_averages.AvgBufferReadyPercent:0}", _latest != null ? $"{_latest.BufferReadyPercent}" : "-")
-                @RenderRow("Frames sent", "-", _latest != null ? $"{_latest.FrameCount}" : "-")
-                @RenderRow("Failed sends", $"{_averages.TotalFailedSends}", _latest != null ? $"{_latest.FailedSends}" : "-")
-                @RenderRow("Capture failures", $"{_averages.TotalCaptureFailures}", _latest != null ? $"{_latest.CaptureFailures}" : "-")
-                @RenderRow("Day / Night", "-", DayNightRealtime())
-                @RenderRow("Light sensor value", $"{_averages.AvgLightSensorValue:0}", LightSensorRealtime())
-            </tbody>
-        </MudSimpleTable>
+        <div class="video-telemetry @(IsChartVisible ? "with-chart" : null)">
+            <div class="video-telemetry-metrics">
+                <MudSimpleTable Dense="true" Hover="true" Bordered="true" Class="mb-2">
+                    <thead>
+                        <tr>
+                            <th>Metric</th>
+                            <th class="video-telemetry-value">Realtime</th>
+                            <th class="video-telemetry-value">@GetAverageTitle()</th>
+                            <th class="video-telemetry-toggle" aria-label="Chart"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var metric in CameraTelemetryMetricCatalog.Metrics)
+                        {
+                            var isInChart = _lineStyles.TryGetValue(metric, out var lineStyle);
+                            <tr>
+                                <td>@GetLabel(metric)</td>
+                                <td class="video-telemetry-value">@(_latest == null ? "-" : metric.GetRealtimeText(_latest))</td>
+                                <td class="video-telemetry-value">@(metric.GetAverageText?.Invoke(_averages) ?? "-")</td>
+                                <td class="video-telemetry-toggle">
+                                    @if (metric.GetChartValue != null)
+                                    {
+                                        <MudToggleIconButton Toggled="isInChart"
+                                                             ToggledChanged="() => ToggleMetricAsync(metric)"
+                                                             Icon="@Icons.Material.Filled.ShowChart"
+                                                             ToggledColor="lineStyle.Color"
+                                                             Size="Size.Small"
+                                                             title="@(isInChart ? "Remove from the chart" : "Add to the chart")"
+                                                             aria-label="@($"{metric.Name} in the chart")"
+                                                             aria-pressed="@(isInChart ? "true" : "false")" />
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
 
-        <MudText Typo="Typo.caption" Color="Color.Secondary">
-            Averages computed over @_averages.SampleCount stored sample(s) from the last 2 hours. Realtime values update automatically while streaming.
-        </MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    Averages computed over @_averages.SampleCount stored sample(s) from @GetPeriodText(). Realtime values update automatically while streaming.
+                </MudText>
+            </div>
+            @if (_chartSize != null)
+            {
+                <div class="video-telemetry-chart" hidden="@(!IsChartVisible)">
+                    <SmoothLineChart @ref="_chart"
+                                     Title="@(_history.Count > 1 ? "History" : string.Empty)"
+                                     Series="_history"
+                                     Size="_chartSize.Value"
+                                     InitialPeriod="_initialPeriod"
+                                     OnTimeRangeChanged="LoadTelemetryAsync" />
+                </div>
+            }
+        </div>
     </DialogContent>
     <DialogActions>
-        <MudButton StartIcon="@Icons.Material.Filled.Refresh" OnClick="ReloadAveragesAsync">Refresh averages</MudButton>
         <MudButton Color="Color.Primary" OnClick="Close">Close</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
+    private const int LargeChartMinimumWindowWidth = 1600;
+    private const int LargeChartMinimumWindowHeight = 850;
+
     [CascadingParameter]
     public IMudDialogInstance? MudDialog { get; set; }
 
@@ -58,79 +88,249 @@
     [Parameter]
     public string CameraName { get; set; } = string.Empty;
 
+    private static readonly IReadOnlyList<(Color Color, bool IsDashed)> _availableLineStyles =
+    [
+        (Color.Primary, false),
+        (Color.Tertiary, false),
+        (Color.Secondary, false),
+        (Color.Warning, false),
+        (Color.Info, true),
+        (Color.Error, true),
+        (Color.Tertiary, true),
+        (Color.Warning, true),
+        (Color.Secondary, true)
+    ];
+
+    private readonly Dictionary<CameraTelemetryMetric, (Color Color, bool IsDashed)> _lineStyles = new()
+    {
+        [CameraTelemetryMetricCatalog.FramesPerSecond] = _availableLineStyles[0]
+    };
+
+    private readonly Guid _viewportObserverId = Guid.NewGuid();
+    private readonly TimeSpan _initialPeriod = TimeSpan.FromHours(2);
+    private readonly TimeSpan _appendInterval = TimeSpan.FromSeconds(5);
+    private readonly TimeSpan _averagesRefreshInterval = TimeSpan.FromMinutes(1);
+    private readonly TimeSpan _offlineAfter = TimeSpan.FromMinutes(2);
+
     private CameraTelemetryAveragesDto _averages = new();
     private CameraTelemetrySampleDto? _latest;
+    private SmoothLineChart? _chart;
+    private ChartSize? _chartSize;
+    private TimeRange? _timeRange;
+    private List<CameraTelemetryMetric> _loadedMetrics = [];
+    private List<SmoothLineChartSeries> _history = [];
+    private int _loadNumber;
+    private DateTime _lastAppendedUtc;
+    private DateTime _averagesLoadedUtc;
 
-    protected override async Task OnInitializedAsync()
+    private bool IsChartVisible => _lineStyles.Count > 0;
+
+    protected override void OnInitialized()
     {
         _statusNotifier.StatusChanged += OnCameraStatusChanged;
         _latest = _liveTelemetry.GetLatest(CameraId);
-        await ReloadAveragesAsync();
     }
 
-    private async Task ReloadAveragesAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _averages = await _telemetryQueryService.GetLastTwoHoursAveragesAsync(CameraId);
+        if (firstRender)
+        {
+            await _browserViewportService.SubscribeAsync(
+                _viewportObserverId,
+                UpdateChartSizeAsync,
+                new ResizeOptions { NotifyOnBreakpointOnly = false });
+        }
+    }
+
+    private async Task UpdateChartSizeAsync(BrowserViewportEventArgs viewport)
+    {
+        var window = viewport.BrowserWindowSize;
+        var hasSpaceForLargeChart = window.Width >= LargeChartMinimumWindowWidth && window.Height >= LargeChartMinimumWindowHeight;
+
+        _chartSize = hasSpaceForLargeChart ? ChartSize.Large : ChartSize.Medium;
+
         await InvokeAsync(StateHasChanged);
     }
 
-    private void OnCameraStatusChanged(Guid cameraId)
+    private async Task ToggleMetricAsync(CameraTelemetryMetric metric)
     {
-        if (cameraId != CameraId)
+        var wasChartVisible = IsChartVisible;
+        var isRemoved = _lineStyles.Remove(metric);
+
+        if (isRemoved)
+        {
+            RemoveFromHistory(metric);
+        }
+        else
+        {
+            _lineStyles[metric] = _availableLineStyles.First(x => !_lineStyles.ContainsValue(x));
+        }
+
+        if (MudDialog != null && IsChartVisible != wasChartVisible)
+        {
+            await MudDialog.SetOptionsAsync(MudDialog.Options with { MaxWidth = IsChartVisible ? MaxWidth.ExtraLarge : MaxWidth.Medium });
+        }
+
+        if (!isRemoved && _chart != null)
+        {
+            await _chart.ReloadAsync();
+        }
+    }
+
+    private void RemoveFromHistory(CameraTelemetryMetric metric)
+    {
+        var index = _loadedMetrics.IndexOf(metric);
+
+        if (index < 0)
         {
             return;
         }
 
+        _loadedMetrics.RemoveAt(index);
+        _history = _history.Where((_, seriesIndex) => seriesIndex != index).ToList();
+    }
+
+    private async Task LoadTelemetryAsync(TimeRange timeRange)
+    {
+        var loadNumber = ++_loadNumber;
+        var points = _lineStyles.Keys.ToDictionary(x => x, _ => new List<SmoothLineChartPoint>());
+
+        _timeRange = timeRange;
+        _averagesLoadedUtc = DateTime.UtcNow;
+
+        var averages = await _telemetryQueryService.GetAveragesAsync(CameraId, timeRange.StartUtc, timeRange.EndUtc);
+
+        await foreach (var sample in _telemetryQueryService.GetHistoryAsync(CameraId, timeRange.StartUtc, timeRange.EndUtc))
+        {
+            if (loadNumber != _loadNumber)
+            {
+                return;
+            }
+
+            var time = MiscUtilities.GetUnixMilliseconds(sample.TimestampUtc);
+
+            foreach (var (metric, metricPoints) in points)
+            {
+                metricPoints.Add(new SmoothLineChartPoint(time, metric.GetChartValue!(sample)));
+            }
+        }
+
+        if (loadNumber != _loadNumber)
+        {
+            return;
+        }
+
+        _averages = averages;
+        _loadedMetrics = CameraTelemetryMetricCatalog.Metrics.Where(x => points.ContainsKey(x) && _lineStyles.ContainsKey(x)).ToList();
+        _history = _loadedMetrics.Select(x => CreateSeries(x, points[x])).ToList();
+    }
+
+    private SmoothLineChartSeries CreateSeries(CameraTelemetryMetric metric, List<SmoothLineChartPoint> points)
+    {
+        var (color, isDashed) = _lineStyles[metric];
+
+        return new SmoothLineChartSeries
+        {
+            Name = metric.Name,
+            Unit = metric.Unit,
+            DecimalPlaces = metric.DecimalPlaces,
+            MaximumGap = _offlineAfter,
+            Color = color,
+            IsDashed = isDashed,
+            Points = points
+        };
+    }
+
+    private void OnCameraStatusChanged(Guid cameraId)
+    {
+        if (cameraId == CameraId)
+        {
+            _ = InvokeAsync(UpdateRealtimeAsync);
+        }
+    }
+
+    private async Task UpdateRealtimeAsync()
+    {
         _latest = _liveTelemetry.GetLatest(CameraId);
-        _ = InvokeAsync(StateHasChanged);
+
+        StateHasChanged();
+
+        await AppendLatestAsync();
+        await RefreshAveragesAsync();
     }
 
-    private string FrameResolutionRealtime()
+    private async Task AppendLatestAsync()
     {
-        if (_latest == null || _latest.FrameWidth <= 0 || _latest.FrameHeight <= 0)
+        if (_latest == null || _chart == null || _latest.TimestampUtc - _lastAppendedUtc < _appendInterval)
         {
-            return "-";
+            return;
         }
 
-        return $"{_latest.FrameWidth} x {_latest.FrameHeight}";
+        _lastAppendedUtc = _latest.TimestampUtc;
+
+        var values = _loadedMetrics.Select(x => (double?)x.GetChartValue!(_latest)).ToList();
+
+        await _chart.AppendAsync(_latest.TimestampUtc, values);
     }
 
-    private string DayNightRealtime()
+    private async Task RefreshAveragesAsync()
     {
-        if (_latest == null || !_latest.LightSensorPresent)
+        if (_timeRange is not { EndsNow: true } || DateTime.UtcNow - _averagesLoadedUtc < _averagesRefreshInterval)
         {
-            return "-";
+            return;
         }
 
-        return _latest.IsNight ? "Night" : "Day";
-    }
+        _averagesLoadedUtc = DateTime.UtcNow;
+        _timeRange = _timeRange.MoveEndTo(_averagesLoadedUtc);
 
-    private string LightSensorRealtime()
-    {
-        if (_latest == null || !_latest.LightSensorPresent)
+        var timeRange = _timeRange;
+        var averages = await _telemetryQueryService.GetAveragesAsync(CameraId, timeRange.StartUtc, timeRange.EndUtc);
+
+        if (timeRange == _timeRange)
         {
-            return "-";
-        }
+            _averages = averages;
 
-        return $"{_latest.LightSensorValue}";
+            StateHasChanged();
+        }
     }
 
-    private RenderFragment RenderRow(string label, string average, string realtime) => __builder =>
+    private string GetLabel(CameraTelemetryMetric metric)
     {
-        <tr>
-            <td>@label</td>
-            <td style="text-align:right">@average</td>
-            <td style="text-align:right">@realtime</td>
-        </tr>
-    };
+        return string.IsNullOrEmpty(metric.Unit) ? metric.Name : $"{metric.Name} ({metric.Unit})";
+    }
+
+    private string GetAverageTitle()
+    {
+        return _timeRange is { IsCustom: true } ? $"{_timeRange.Name} (average)" : $"Last {GetPeriodName()} (average)";
+    }
+
+    private string GetPeriodText()
+    {
+        return _timeRange is { IsCustom: true } ? _timeRange.Name : $"the last {GetPeriodName()}";
+    }
+
+    private string GetPeriodName()
+    {
+        var name = _timeRange?.Name.ToLowerInvariant() ?? "2 hours";
+
+        return name.StartsWith("1 ") ? name[2..] : name;
+    }
 
     private void Close()
     {
         MudDialog?.Close();
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _statusNotifier.StatusChanged -= OnCameraStatusChanged;
+
+        try
+        {
+            await _browserViewportService.UnsubscribeAsync(_viewportObserverId);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
 }

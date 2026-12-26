@@ -1,0 +1,108 @@
+@using Homewatch.Contracts.Dtos.TelemetryDtos
+
+@implements IDisposable
+
+@inject ICameraLiveTelemetry _liveTelemetry
+@inject ICameraStatusNotifier _statusNotifier
+@inject ICameraTelemetryQueryService _telemetryQueryService
+
+<SmoothLineChart @ref="_chart"
+                 Title="History"
+                 Series="_history"
+                 Size="ChartSize.Small"
+                 IsInline="true"
+                 InitialPeriod="_initialPeriod"
+                 OnTimeRangeChanged="LoadHistoryAsync" />
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid CameraId { get; set; }
+
+    private readonly IReadOnlyList<(string Name, string Unit, Func<CameraTelemetrySampleDto, double> GetValue)> _metrics =
+    [
+        ("Temperature", "°C", x => x.TemperatureC),
+        ("Humidity", "%", x => x.HumidityPercent),
+        ("Dew point", "°C", x => x.DewPointC)
+    ];
+
+    private readonly TimeSpan _initialPeriod = TimeSpan.FromDays(30);
+    private readonly TimeSpan _appendInterval = TimeSpan.FromSeconds(5);
+    private readonly TimeSpan _offlineAfter = TimeSpan.FromMinutes(2);
+
+    private SmoothLineChart? _chart;
+    private List<SmoothLineChartSeries> _history = [];
+    private int _loadNumber;
+    private DateTime _lastAppendedUtc;
+
+    protected override void OnInitialized()
+    {
+        _statusNotifier.StatusChanged += OnCameraStatusChanged;
+    }
+
+    private async Task LoadHistoryAsync(TimeRange timeRange)
+    {
+        var loadNumber = ++_loadNumber;
+
+        var history = _metrics
+            .Select(x => new SmoothLineChartSeries
+            {
+                Name = x.Name,
+                Unit = x.Unit,
+                MaximumGap = _offlineAfter,
+                Points = []
+            })
+            .ToList();
+
+        await foreach (var sample in _telemetryQueryService.GetHistoryAsync(CameraId, timeRange.StartUtc, timeRange.EndUtc))
+        {
+            if (loadNumber != _loadNumber)
+            {
+                return;
+            }
+
+            var time = MiscUtilities.GetUnixMilliseconds(sample.TimestampUtc);
+
+            foreach (var (series, value) in history.Zip(GetValues(sample)))
+            {
+                series.Points.Add(new SmoothLineChartPoint(time, value));
+            }
+        }
+
+        if (loadNumber == _loadNumber)
+        {
+            _history = history;
+        }
+    }
+
+    private void OnCameraStatusChanged(Guid cameraId)
+    {
+        if (cameraId == CameraId)
+        {
+            _ = InvokeAsync(AppendLatestAsync);
+        }
+    }
+
+    private async Task AppendLatestAsync()
+    {
+        var latest = _liveTelemetry.GetLatest(CameraId);
+
+        if (latest == null || _chart == null || latest.TimestampUtc - _lastAppendedUtc < _appendInterval)
+        {
+            return;
+        }
+
+        _lastAppendedUtc = latest.TimestampUtc;
+
+        await _chart.AppendAsync(latest.TimestampUtc, GetValues(latest).ToList());
+    }
+
+    private IEnumerable<double?> GetValues(CameraTelemetrySampleDto sample)
+    {
+        return _metrics.Select(x => sample.TempHumiditySensorPresent ? x.GetValue(sample) : (double?)null);
+    }
+
+    public void Dispose()
+    {
+        _statusNotifier.StatusChanged -= OnCameraStatusChanged;
+    }
+}

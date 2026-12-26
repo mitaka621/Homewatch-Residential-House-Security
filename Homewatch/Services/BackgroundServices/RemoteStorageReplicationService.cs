@@ -79,6 +79,11 @@ namespace Homewatch.Core.BackgroundServices
                 : null;
         }
 
+        public List<RemoteStorageSyncStatusDto> GetSyncStatuses()
+        {
+            return _workers.Values.Select(x => x.GetSyncStatus()).ToList();
+        }
+
         public List<CameraRecordingRateDto> GetCameraRecordingRates()
         {
             return _recordingRateTracker.GetCameraRecordingRates();

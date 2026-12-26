@@ -33,8 +33,8 @@
         <div class="environment-cards">
             @foreach (var section in EnvironmentMetricCatalog.Sections.Where(IsSectionVisible))
             {
-                <div class="@(section.Metrics.Count > 1 ? "environment-card-wide" : null)">
-                    <EnvironmentMetricSectionComponent Section="section" Telemetry="_telemetry" Configuration="_configurationModel" ValidationErrors="_validationErrors" SensorSettings="GetSensorSettings(section.SensorSettings)" OnConfigurationChanged="OnConfigurationChanged" />
+                <div @key="section" class="@(section.Metrics.Count > 1 ? "environment-card-wide" : null)">
+                    <EnvironmentMetricSectionComponent DeviceId="EnvironmentSensorId" Section="section" Telemetry="_telemetry" Configuration="_configurationModel" ValidationErrors="_validationErrors" SensorSettings="GetSensorSettings(section.SensorSettings)" OnConfigurationChanged="OnConfigurationChanged" />
                 </div>
             }
         </div>

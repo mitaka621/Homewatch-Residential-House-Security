@@ -64,6 +64,17 @@
     cursor: default;
 }
 
+.water-leak-stat.with-history {
+    display: block;
+}
+
+.water-leak-stat-reading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+}
+
 .water-leak-stat-text {
     flex: 1 1 auto;
     min-width: 0;
@@ -73,4 +84,10 @@
     font-weight: 600;
     line-height: 1.2;
     white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+    .water-leak-stat.with-history {
+        grid-column: 1 / -1;
+    }
 }

@@ -7,5 +7,7 @@ namespace Homewatch.Contracts.Abstractions.Repositories
         Task<bool> SaveTelemetryAsync(EnvironmentSensorPayloadDto payload);
 
         Task<List<EnvironmentSensorPayloadDto>> GetLatestTelemetryAsync(Guid deviceId, int count);
+
+        IAsyncEnumerable<EnvironmentSensorPayloadDto> GetTelemetryHistoryAsync(Guid deviceId, DateTime startUtc, DateTime endUtc);
     }
 }

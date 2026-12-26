@@ -1,4 +1,5 @@
-﻿using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos;
+﻿using Homewatch.Contracts.Dtos.DeviceDtos;
+using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos;
 
 namespace Homewatch.Contracts.Abstractions.Repositories
 {
@@ -7,5 +8,7 @@ namespace Homewatch.Contracts.Abstractions.Repositories
         Task<bool> SavePayloadAsync(SmokeAlarmDetectorPayloadDto smokeAlarmDetectorPayload);
 
         Task<SmokeAlarmDetectorPayloadDto?> GetLatestTelemetryForDetectorAsync(Guid deviceId);
+
+        Task<List<BatteryReadingDto>> GetBatteryHistoryAsync(Guid deviceId, DateTime startUtc, DateTime endUtc);
     }
 }

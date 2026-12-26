@@ -1,0 +1,236 @@
+@using System.Runtime.InteropServices
+
+@implements IAsyncDisposable
+
+@inject IJSRuntime _jsRuntime
+
+<div class="smooth-line-chart @GetLayoutClasses()">
+    <div class="smooth-line-chart-title">@GetTitle()</div>
+
+    <div class="smooth-line-chart-plot">
+        <div class="smooth-line-chart-canvas" @ref="_chartElement" role="img" aria-label="@($"{string.Join(", ", Series.Select(x => x.Name))} history")"></div>
+        @if (_isLoading)
+        {
+            <div class="smooth-line-chart-message">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="MudBlazor.Size.Medium" />
+            </div>
+        }
+        else if (!Series.Any(x => x.Points.Any(point => point.Value != null)))
+        {
+            <div class="smooth-line-chart-message">No data for this period</div>
+        }
+    </div>
+
+    <div class="smooth-line-chart-controls">
+        <ChartTimeRangeSelector Size="Size"
+                                InitialPeriod="InitialPeriod"
+                                TimeRange="_timeRange"
+                                IsDisabled="_isLoading"
+                                OnTimeRangeChanged="ChangeTimeRangeAsync" />
+    </div>
+</div>
+
+@code {
+    private ElementReference _chartElement;
+    private TimeRange? _timeRange;
+    private IReadOnlyList<SmoothLineChartSeries>? _renderedSeries;
+    private object? _renderedOptions;
+    private bool _isLoading = true;
+    private bool _isDisposed;
+    private int _loadNumber;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<SmoothLineChartSeries> Series { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<TimeRange> OnTimeRangeChanged { get; set; }
+
+    [Parameter]
+    public ChartSize Size { get; set; } = ChartSize.Medium;
+
+    [Parameter]
+    public bool ShowHistoryBar { get; set; }
+
+    [Parameter]
+    public bool ShowHighestAndLowest { get; set; } = true;
+
+    [Parameter]
+    public bool IsInline { get; set; }
+
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public TimeSpan InitialPeriod { get; set; } = TimeSpan.FromDays(1);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_timeRange == null || _isLoading || _isDisposed)
+        {
+            return;
+        }
+
+        var options = CreateOptions(_timeRange);
+
+        if (ReferenceEquals(Series, _renderedSeries) && options.Equals(_renderedOptions))
+        {
+            return;
+        }
+
+        _renderedSeries = Series;
+        _renderedOptions = options;
+
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync("smoothLineChart.render", _chartElement, options, CreateSeries());
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async Task ReloadAsync()
+    {
+        if (_timeRange == null)
+        {
+            return;
+        }
+
+        await ChangeTimeRangeAsync(_timeRange);
+
+        StateHasChanged();
+    }
+
+    public async Task AppendAsync(DateTime timeUtc, IReadOnlyList<double?> values)
+    {
+        if (_timeRange == null || _isLoading || _isDisposed)
+        {
+            return;
+        }
+
+        var time = MiscUtilities.GetUnixMilliseconds(timeUtc);
+        var isInTimeRange = timeUtc >= _timeRange.StartUtc && (_timeRange.EndsNow || timeUtc <= _timeRange.EndUtc);
+        var isNewest = Series.All(x => x.Points.Count == 0 || x.Points[^1].UnixMilliseconds < time);
+
+        if (!isInTimeRange || !isNewest)
+        {
+            return;
+        }
+
+        if (timeUtc > _timeRange.EndUtc)
+        {
+            _timeRange = _timeRange.MoveEndTo(timeUtc);
+        }
+
+        var start = MiscUtilities.GetUnixMilliseconds(_timeRange.StartUtc);
+        var end = MiscUtilities.GetUnixMilliseconds(_timeRange.EndUtc);
+
+        foreach (var (series, value) in Series.Zip(values))
+        {
+            series.Points.RemoveAll(x => x.UnixMilliseconds < start);
+            series.Points.Add(new SmoothLineChartPoint(time, value));
+        }
+
+        _renderedOptions = CreateOptions(_timeRange);
+
+        StateHasChanged();
+
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync("smoothLineChart.append", _chartElement, start, end, time, values);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task ChangeTimeRangeAsync(TimeRange timeRange)
+    {
+        var loadNumber = ++_loadNumber;
+
+        _timeRange = timeRange;
+        _isLoading = true;
+
+        try
+        {
+            await OnTimeRangeChanged.InvokeAsync(timeRange);
+        }
+        finally
+        {
+            _isLoading = loadNumber != _loadNumber;
+        }
+    }
+
+    private object CreateOptions(TimeRange timeRange)
+    {
+        return new
+        {
+            Size = Size.ToString().ToLowerInvariant(),
+            ShowHistoryBar,
+            ShowHighestAndLowest,
+            Start = MiscUtilities.GetUnixMilliseconds(timeRange.StartUtc),
+            End = MiscUtilities.GetUnixMilliseconds(timeRange.EndUtc)
+        };
+    }
+
+    private IEnumerable<object> CreateSeries()
+    {
+        return Series.Select(x => new
+        {
+            x.Name,
+            x.Unit,
+            x.DecimalPlaces,
+            x.MaximumValue,
+            x.IsDashed,
+            Points = GetPointBytes(x.Points),
+            MaximumGap = x.MaximumGap?.TotalMilliseconds,
+            Color = x.Color == Color.Default ? null : x.Color.ToString().ToLowerInvariant()
+        });
+    }
+
+    private byte[] GetPointBytes(List<SmoothLineChartPoint> points)
+    {
+        var bytes = new byte[points.Count * 2 * sizeof(double)];
+        var numbers = MemoryMarshal.Cast<byte, double>(bytes);
+
+        for (var i = 0; i < points.Count; i++)
+        {
+            numbers[i * 2] = points[i].UnixMilliseconds;
+            numbers[i * 2 + 1] = points[i].Value ?? double.NaN;
+        }
+
+        return bytes;
+    }
+
+    private string GetTitle()
+    {
+        return string.IsNullOrEmpty(Title) && Series.Count == 1 ? Series[0].Name : Title;
+    }
+
+    private string GetLayoutClasses()
+    {
+        var historyBarClass = ShowHistoryBar ? "with-history-bar" : string.Empty;
+        var legendClass = Series.Count > 1 ? "with-legend" : string.Empty;
+        var inlineClass = IsInline ? "inline" : string.Empty;
+
+        return $"{Size.ToString().ToLowerInvariant()} {historyBarClass} {legendClass} {inlineClass}";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _isDisposed = true;
+
+        if (_renderedOptions == null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync("smoothLineChart.dispose", _chartElement);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

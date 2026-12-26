@@ -1,0 +1,129 @@
+@inject IUserTimeZoneService _userTimeZoneService
+
+<div class="chart-time-range">
+    @if (Size == ChartSize.Small)
+    {
+        <MudSelect T="TimeSpan?"
+                   Value="GetSelectedPeriod()"
+                   ValueChanged="SelectPeriodAsync"
+                   ToStringFunc="GetPeriodName"
+                   Disabled="IsDisabled"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense"
+                   Dense="true"
+                   Class="chart-period-select"
+                   aria-label="Time period">
+            @foreach (var (duration, name) in _periods)
+            {
+                <MudSelectItem T="TimeSpan?" Value="duration">@name</MudSelectItem>
+            }
+        </MudSelect>
+    }
+    else
+    {
+        <MudButton Variant="Variant.Outlined"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.CalendarMonth"
+                   EndIcon="@Icons.Material.Filled.ExpandMore"
+                   Disabled="IsDisabled"
+                   Class="chart-range-button"
+                   aria-haspopup="dialog"
+                   aria-expanded="@(_isPanelOpen ? "true" : "false")"
+                   OnClick="TogglePanel">
+            @GetRangeName()
+        </MudButton>
+        <MudOverlay @bind-Visible="_isPanelOpen" AutoClose="true" LockScroll="false" />
+        <MudPopover Open="_isPanelOpen"
+                    AnchorOrigin="Origin.BottomRight"
+                    TransformOrigin="Origin.TopRight"
+                    Duration="80"
+                    Class="header-menu-popover">
+            @if (_isPanelOpen)
+            {
+                <TimeRangePanel Periods="_periods"
+                                TimeRange="TimeRange"
+                                OnTimeRangeChanged="ApplyTimeRangeAsync" />
+            }
+        </MudPopover>
+    }
+</div>
+
+@code {
+    private static readonly List<(TimeSpan Duration, string Name)> _periods =
+    [
+        (TimeSpan.FromHours(1), "1 Hour"),
+        (TimeSpan.FromHours(2), "2 Hours"),
+        .. Enum.GetValues<RetentionPeriod>()
+            .Where(x => x != RetentionPeriod.OneYear && x.ToTimeSpan() != null)
+            .Select(x => (x.ToTimeSpan()!.Value, MiscUtilities.GetDisplayNameAttributeValue(x)))
+    ];
+
+    private bool _isPanelOpen;
+
+    [Parameter]
+    public ChartSize Size { get; set; } = ChartSize.Medium;
+
+    [Parameter]
+    public TimeSpan InitialPeriod { get; set; } = TimeSpan.FromDays(1);
+
+    [Parameter]
+    public TimeRange? TimeRange { get; set; }
+
+    [Parameter]
+    public bool IsDisabled { get; set; }
+
+    [Parameter]
+    public EventCallback<TimeRange> OnTimeRangeChanged { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await _userTimeZoneService.EnsureInitializedAsync();
+
+        await SelectPeriodAsync(InitialPeriod);
+    }
+
+    private async Task SelectPeriodAsync(TimeSpan? period)
+    {
+        if (period == null)
+        {
+            return;
+        }
+
+        await ApplyTimeRangeAsync(TimeRange.CreateLast(period.Value, GetPeriodName(period)));
+    }
+
+    private async Task ApplyTimeRangeAsync(TimeRange? timeRange)
+    {
+        _isPanelOpen = false;
+
+        if (timeRange != null)
+        {
+            await OnTimeRangeChanged.InvokeAsync(timeRange);
+        }
+    }
+
+    private void TogglePanel()
+    {
+        _isPanelOpen = !_isPanelOpen;
+    }
+
+    private TimeSpan? GetSelectedPeriod()
+    {
+        return TimeRange is { IsCustom: false } ? TimeRange.Duration : null;
+    }
+
+    private string GetRangeName()
+    {
+        return TimeRange?.Name ?? GetPeriodName(InitialPeriod);
+    }
+
+    private string GetPeriodName(TimeSpan? period)
+    {
+        return _periods.FirstOrDefault(x => x.Duration == period).Name ?? string.Empty;
+    }
+}

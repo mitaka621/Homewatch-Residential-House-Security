@@ -36,6 +36,11 @@ namespace Homewatch.Core.Utilities
             return new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, dt.Kind);
         }
 
+        public static long GetUnixMilliseconds(DateTime dateTimeUtc)
+        {
+            return (long)(dateTimeUtc - DateTime.UnixEpoch).TotalMilliseconds;
+        }
+
         public static string TimeElapsedUntilNowInWords(DateTime startTimeUTC)
         {
             var currentTime = DateTime.UtcNow;

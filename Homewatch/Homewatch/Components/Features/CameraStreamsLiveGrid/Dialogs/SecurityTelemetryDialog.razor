@@ -1,3 +1,4 @@
+@using Homewatch.Components.Features.CameraStreamsLiveGrid.Components
 @using Homewatch.Contracts.Dtos.SecurityDtos
 @using Homewatch.Contracts.Dtos.SystemSettingsDtos
 @using Homewatch.Contracts.Enums
@@ -42,8 +43,8 @@
             </MudAlert>
         }
         <MudStack Spacing="3">
-            <MudPaper Height="20" Outlined="true" Style="position:relative; height:200px">
-                <MudStack Justify="Justify.Center" Style="height:100%">
+            <MudPaper Height="20" Outlined="true" Style="position:relative">
+                <MudStack Justify="Justify.Center" Style="height:200px">
                     <MudStack Row="true" Class="mx-4" Spacing="5">
                         <MudPaper Style="background-color: var(--mud-palette-success); height:150px; width:230px; border-radius: 20px">
                             <MudStack Spacing="1" AlignItems="AlignItems.Center" Justify="Justify.Center" Class="mx-2" style="height:100%; position:relative">
@@ -107,6 +108,9 @@
                         </MudStack>
                     </MudStack>
                 </MudStack>
+                <div class="px-4 pb-4">
+                    <CameraEnclosureHistoryComponent CameraId="CameraId" />
+                </div>
                 <AuthorizeView Roles="@Roles.Admin">
                     <MudIconButton Href="@AppRoutes.SecuritySettings" Size="Size.Small" Icon="@Icons.Material.Filled.Settings" Style="position:absolute; top:2px; right:2px;" />
                 </AuthorizeView>

@@ -1,0 +1,141 @@
+@using System.Globalization
+
+@inject IVideoReplayService _videoReplayService
+@inject IUserTimeZoneService _userTimeZoneService
+
+<MudCard Elevation="4">
+    <MudCardHeader>
+        <CardHeaderContent>
+            <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Filled.BarChart" Color="Color.Primary" />
+                <MudText Typo="Typo.h6">Recorded Video</MudText>
+            </MudStack>
+            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                Video recorded in the last 3 months. Hover over a bar to see how many cameras recorded.
+            </MudText>
+        </CardHeaderContent>
+        <CardHeaderActions>
+            <div class="recorded-video-interval">
+                <MudSelect T="int"
+                           Label="Each bar shows"
+                           Value="_intervalInDays"
+                           ValueChanged="ChangeInterval"
+                           ToStringFunc="GetIntervalName"
+                           Disabled="_isLoading"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Dense="true">
+                    @foreach (var (days, name) in _intervals)
+                    {
+                        <MudSelectItem T="int" Value="days">@name</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        </CardHeaderActions>
+    </MudCardHeader>
+    <MudCardContent>
+        <BarChart Bars="_bars" Description="Recorded video history" Unit="GB" DecimalPlaces="2" IsLoading="_isLoading" />
+    </MudCardContent>
+</MudCard>
+
+@code {
+    private const int _shownDays = 90;
+    private const double _megabytesPerGigabyte = 1024;
+    private const char _nonBreakingSpace = '\u00A0';
+
+    private static readonly IReadOnlyList<(int Days, string Name)> _intervals =
+    [
+        (1, "1 Day"),
+        (3, "3 Days"),
+        (7, "1 Week"),
+        (14, "2 Weeks"),
+        (30, "1 Month")
+    ];
+
+    private List<(DateTime Day, Guid CameraId, double SizeInMB)> _recordedVideo = [];
+    private List<BarChartBar> _bars = [];
+    private DateTime _today;
+    private DateTime _firstShownDay;
+    private int _intervalInDays = 7;
+    private bool _isLoading = true;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await _userTimeZoneService.EnsureInitializedAsync();
+
+        _today = _userTimeZoneService.ToLocal(DateTime.UtcNow).Date;
+        _firstShownDay = _today.AddDays(1 - _shownDays);
+
+        var recordedHours = await _videoReplayService.GetRecordedVideoPerHourAsync(_userTimeZoneService.ToUtc(_firstShownDay));
+
+        _recordedVideo = recordedHours
+            .Select(x => (_userTimeZoneService.ToLocal(x.StartUtc).Date, x.DeviceId, x.SizeInMB))
+            .ToList();
+        _bars = CreateBars();
+        _isLoading = false;
+
+        StateHasChanged();
+    }
+
+    private void ChangeInterval(int intervalInDays)
+    {
+        _intervalInDays = intervalInDays;
+        _bars = CreateBars();
+    }
+
+    private List<BarChartBar> CreateBars()
+    {
+        var recordedVideoByBar = _recordedVideo.ToLookup(x => (_today - x.Day).Days / _intervalInDays);
+        var barCount = (int)Math.Ceiling((double)_shownDays / _intervalInDays);
+
+        return Enumerable.Range(0, barCount)
+            .Reverse()
+            .Select(barsAgo =>
+            {
+                var recordedVideo = recordedVideoByBar[barsAgo].ToList();
+                var cameraCount = recordedVideo.Select(x => x.CameraId).Distinct().Count();
+                var sizeInGigabytes = recordedVideo.Sum(x => x.SizeInMB) / _megabytesPerGigabyte;
+
+                return new BarChartBar(GetLabel(barsAgo), sizeInGigabytes, GetCameraCount(cameraCount));
+            })
+            .ToList();
+    }
+
+    private string GetLabel(int barsAgo)
+    {
+        var lastDay = _today.AddDays(-barsAgo * _intervalInDays);
+        var firstDay = lastDay.AddDays(1 - _intervalInDays);
+
+        if (firstDay < _firstShownDay)
+        {
+            firstDay = _firstShownDay;
+        }
+
+        return firstDay == lastDay ? FormatDay(lastDay) : $"{FormatDay(firstDay)}{_nonBreakingSpace}- {FormatDay(lastDay)}";
+    }
+
+    private string GetCameraCount(int cameraCount)
+    {
+        return cameraCount switch
+        {
+            0 => string.Empty,
+            1 => "1 camera",
+            _ => $"{cameraCount} cameras"
+        };
+    }
+
+    private string FormatDay(DateTime day)
+    {
+        return day.ToString("d MMM", CultureInfo.InvariantCulture).Replace(' ', _nonBreakingSpace);
+    }
+
+    private string GetIntervalName(int intervalInDays)
+    {
+        return _intervals.First(x => x.Days == intervalInDays).Name;
+    }
+}

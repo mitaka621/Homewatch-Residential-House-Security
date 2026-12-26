@@ -111,32 +111,121 @@
   }
 }
 
-.interval-groups {
+.replay-page {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  min-height: calc(100vh - var(--mud-appbar-height) - 32px);
 }
 
-.interval-group {
-  padding: 10px 16px 14px;
-  border-radius: 12px;
-  background: rgba(119, 107, 231, 0.04);
-  border: 1px solid rgba(119, 107, 231, 0.15);
-}
-
-.interval-group ::deep .interval-group-label {
-  display: flex;
-  align-items: center;
-  color: var(--mud-palette-primary);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.interval-fields {
+.replay-layout {
+  flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 24px;
+}
+
+.replay-layout ::deep .replay-filter-card {
+  display: flex;
+  border-radius: 20px;
+}
+
+.replay-time-range {
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.replay-filter-fields {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+  padding: 24px;
+}
+
+.replay-filter-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.replay-filter-column ::deep > * {
+  flex: none;
+}
+
+.replay-filter-column ::deep .replay-apply-button {
+  margin-top: auto;
+  align-self: flex-end;
+}
+
+.replay-layout ::deep .replay-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  border-radius: 20px;
+  text-align: center;
+}
+
+@media (min-width: 1800px) {
+  .replay-layout {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 1fr;
+  }
+
+  .replay-layout ::deep .replay-filter-card {
+    flex-direction: column;
+    align-self: start;
+    position: sticky;
+    top: calc(var(--mud-appbar-height) + 16px);
+    max-height: calc(100vh - var(--mud-appbar-height) - 32px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .replay-time-range {
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .replay-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .replay-filter-column ::deep .replay-apply-button {
+    margin-top: 4px;
+    align-self: stretch;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1024px) {
+  .replay-page {
+    min-height: calc(100vh - var(--mud-appbar-height) - 52px);
+  }
+}
+
+@media (max-width: 1200px) {
+  .replay-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .replay-layout ::deep .replay-filter-card {
+    flex-direction: column;
+  }
+
+  .replay-filter-fields {
+    padding: 16px;
+  }
+
+  .replay-time-range {
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
 }
 
 /* Timeline Section */

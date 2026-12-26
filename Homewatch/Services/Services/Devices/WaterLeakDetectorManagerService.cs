@@ -1,6 +1,7 @@
 using Homewatch.Contracts.Abstractions.Repositories;
 using Homewatch.Contracts.Abstractions.Services;
 using Homewatch.Contracts.Constants;
+using Homewatch.Contracts.Dtos.DeviceDtos;
 using Homewatch.Contracts.Dtos.NotificationDtos;
 using Homewatch.Contracts.Dtos.WaterLeakDetectorDtos;
 using Homewatch.Contracts.Enums;
@@ -155,6 +156,11 @@ namespace Homewatch.Core.Services.Devices
         public Task<WaterLeakDetectorPayloadDto?> GetLatestTelemetryAsync(Guid deviceId)
         {
             return _waterLeakTelemetryRepository.GetLatestTelemetryForDetectorAsync(deviceId);
+        }
+
+        public Task<List<BatteryReadingDto>> GetBatteryHistoryAsync(Guid deviceId, DateTime startUtc, DateTime endUtc)
+        {
+            return _waterLeakTelemetryRepository.GetBatteryHistoryAsync(deviceId, startUtc, endUtc);
         }
     }
 }

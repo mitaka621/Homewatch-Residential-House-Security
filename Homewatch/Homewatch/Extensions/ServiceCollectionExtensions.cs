@@ -98,6 +98,7 @@ namespace Homewatch.Extensions
             services.AddSingleton<IEnvironmentAlertEvaluator, EnvironmentAlertEvaluator>();
             services.AddSingleton<ISecureHandshake, SecureHandshake>();
             services.AddSingleton<IRemoteStorageTargetRepository, RemoteStorageTargetRepository>();
+            services.AddSingleton<IRemoteStorageSyncSampleRepository, RemoteStorageSyncSampleRepository>();
             services.AddSingleton<ISmbConnectionService, SmbConnectionService>();
             services.AddSingleton<ISmbReadSessionManager, SmbReadSessionManager>();
             services.AddSingleton<IRemoteStorageService, RemoteStorageTargetService>();
@@ -147,6 +148,7 @@ namespace Homewatch.Extensions
             services.AddSingleton<IRemoteStorageSyncMonitor>(sp => sp.GetRequiredService<RemoteStorageReplicationService>());
             services.AddSingleton<IRemoteStorageSyncController>(sp => sp.GetRequiredService<RemoteStorageReplicationService>());
             services.AddHostedService(sp => sp.GetRequiredService<RemoteStorageReplicationService>());
+            services.AddHostedService<RemoteStorageSyncHistoryWriterService>();
 
             return services;
         }

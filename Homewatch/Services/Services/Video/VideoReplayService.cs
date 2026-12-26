@@ -210,6 +210,11 @@ namespace Homewatch.Core.Services.Video
             return chunksInMB / 1024.0;
         }
 
+        public Task<List<RecordedVideoHourDto>> GetRecordedVideoPerHourAsync(DateTime startUtc)
+        {
+            return _videoChunkRepository.GetRecordedVideoPerHourAsync(startUtc);
+        }
+
         public async Task<List<ReplayFootageAvailabilityModel>> GetFootageAvailabilityForEachSourceAsync(List<Guid> cameraIds, DateTime startDate, DateTime endDate)
         {
             if (startDate >= endDate)

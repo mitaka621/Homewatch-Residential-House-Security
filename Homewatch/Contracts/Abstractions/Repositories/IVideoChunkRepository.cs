@@ -11,6 +11,8 @@ namespace Homewatch.Contracts.Abstractions.Repositories
 
         Task<double> GetTotalVideoChinksSizeInMBAsync();
 
+        Task<List<RecordedVideoHourDto>> GetRecordedVideoPerHourAsync(DateTime startUtc);
+
         Task<List<ExpiredVideoChunkDto>> GetExpiredVideoChunksAsync(DateTime expirationCutoffUtc);
 
         Task MarkVideoChunksAsDeletedInLocalStorageAsync(List<Guid> chunkIds);

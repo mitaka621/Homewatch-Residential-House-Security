@@ -49,6 +49,8 @@ namespace Homewatch.Infrastructure.Data
 
         public DbSet<RemoteStorageTarget> RemoteStorageTargets { get; set; }
 
+        public DbSet<RemoteStorageSyncSample> RemoteStorageSyncSamples { get; set; }
+
         public DbSet<VideoChunkReplication> VideoChunkReplications { get; set; }
 
         public DbSet<Notification> Notifications { get; set; }

@@ -620,6 +620,31 @@ namespace Homewatch.Infrastructure.Migrations
                     b.ToTable("PreprovisionAttempts");
                 });
 
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.RemoteStorageSyncSample", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double>("LoadPercent")
+                        .HasColumnType("float");
+
+                    b.Property<int>("PendingChunkCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RemoteStorageTargetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("TimestampUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RemoteStorageTargetId", "TimestampUtc");
+
+                    b.ToTable("RemoteStorageSyncSamples");
+                });
+
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.RemoteStorageTarget", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1126,6 +1151,17 @@ namespace Homewatch.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.RemoteStorageSyncSample", b =>
+                {
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.RemoteStorageTarget", "RemoteStorageTarget")
+                        .WithMany()
+                        .HasForeignKey("RemoteStorageTargetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("RemoteStorageTarget");
                 });
 
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.SmokeAlarmDetectorConfiguration", b =>

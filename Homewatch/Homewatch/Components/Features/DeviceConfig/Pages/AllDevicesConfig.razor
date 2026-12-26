@@ -114,12 +114,12 @@
     }
     else
     {
-        <MudStack Spacing="3">
+        <div class="device-type-sections">
             <!--cameras-->
             @foreach (var cameraWithType in _deviceDisplayModels.Cameras)
             {
-                <MudGrid>
-                    <MudItem xs="12" md="4" lg="3">
+                <MudGrid Class="device-type-section">
+                    <MudItem xs="12" md="4" lg="3" Class="device-type-column">
                         <div class="device-type-info">
                             <div class="device-type-header">
                                 <div class="device-type-icon-frame">
@@ -267,8 +267,8 @@
             <!--smoke alarms-->
             @foreach (var deviceWithType in _deviceDisplayModels.SmokeAlarms)
             {
-                <MudGrid>
-                    <MudItem xs="12" md="4" lg="3">
+                <MudGrid Class="device-type-section">
+                    <MudItem xs="12" md="4" lg="3" Class="device-type-column">
                         <div class="device-type-info">
                             <div class="device-type-header">
                                 <div class="device-type-icon-frame">
@@ -422,8 +422,8 @@
             <!--water leak detectors-->
             @foreach (var deviceWithType in _deviceDisplayModels.WaterLeakDetectors)
             {
-                <MudGrid>
-                    <MudItem xs="12" md="4" lg="3">
+                <MudGrid Class="device-type-section">
+                    <MudItem xs="12" md="4" lg="3" Class="device-type-column">
                         <div class="device-type-info">
                             <div class="device-type-header">
                                 <div class="device-type-icon-frame">
@@ -595,8 +595,8 @@
             <!--environment sensors-->
             @foreach (var deviceWithType in _deviceDisplayModels.EnvironmentSensors)
             {
-                <MudGrid>
-                    <MudItem xs="12" md="4" lg="3">
+                <MudGrid Class="device-type-section">
+                    <MudItem xs="12" md="4" lg="3" Class="device-type-column">
                         <div class="device-type-info">
                             <div class="device-type-header">
                                 <div class="device-type-icon-frame">
@@ -759,7 +759,7 @@
                     </MudItem>
                 </MudGrid>
             }
-        </MudStack>
+        </div>
     }
     </PageLoader>
 

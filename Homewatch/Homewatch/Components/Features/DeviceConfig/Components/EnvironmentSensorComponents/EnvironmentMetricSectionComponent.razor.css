@@ -97,6 +97,10 @@
     transition: left 0.3s ease;
 }
 
+.environment-history {
+    margin-top: 16px;
+}
+
 .environment-ranges {
     margin-top: 16px;
 }

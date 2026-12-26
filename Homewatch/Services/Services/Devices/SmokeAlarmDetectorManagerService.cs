@@ -1,6 +1,7 @@
 ﻿using Homewatch.Contracts.Abstractions.Repositories;
 using Homewatch.Contracts.Abstractions.Services;
 using Homewatch.Contracts.Constants;
+using Homewatch.Contracts.Dtos.DeviceDtos;
 using Homewatch.Contracts.Dtos.NotificationDtos;
 using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos;
 using Homewatch.Contracts.Enums;
@@ -169,6 +170,11 @@ namespace Homewatch.Core.Services.Devices
         public Task<SmokeAlarmDetectorPayloadDto?> GetLatestTelemetryAsync(Guid deviceId)
         {
             return _smokeAlarmDetectorRepository.GetLatestTelemetryForDetectorAsync(deviceId);
+        }
+
+        public Task<List<BatteryReadingDto>> GetBatteryHistoryAsync(Guid deviceId, DateTime startUtc, DateTime endUtc)
+        {
+            return _smokeAlarmDetectorRepository.GetBatteryHistoryAsync(deviceId, startUtc, endUtc);
         }
     }
 }

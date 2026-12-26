@@ -14,13 +14,13 @@ namespace Homewatch.Infrastructure.Repositories
             _dbContextFactory = dbContextFactory;
         }
 
-        public async Task<CameraTelemetryAveragesDto> GetAveragesAsync(Guid cameraId, DateTime sinceUtc)
+        public async Task<CameraTelemetryAveragesDto> GetAveragesAsync(Guid cameraId, DateTime startUtc, DateTime endUtc)
         {
             await using var db = await _dbContextFactory.CreateDbContextAsync();
 
             var query = db.CameraTelemetry
                 .AsNoTracking()
-                .Where(x => x.CameraId == cameraId && x.TimestampUtc >= sinceUtc);
+                .Where(x => x.CameraId == cameraId && x.TimestampUtc >= startUtc && x.TimestampUtc <= endUtc);
 
             var sampleCount = await query.CountAsync();
 
@@ -50,6 +50,39 @@ namespace Homewatch.Infrastructure.Repositories
                 .FirstAsync();
 
             return aggregate;
+        }
+
+        public async IAsyncEnumerable<CameraTelemetrySampleDto> GetHistoryAsync(Guid cameraId, DateTime startUtc, DateTime endUtc)
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+            var history = db.CameraTelemetry
+                .AsNoTracking()
+                .Where(x => x.CameraId == cameraId && x.TimestampUtc >= startUtc && x.TimestampUtc <= endUtc)
+                .OrderBy(x => x.TimestampUtc)
+                .Select(x => new CameraTelemetrySampleDto
+                {
+                    TimestampUtc = x.TimestampUtc,
+                    Fps = x.Fps,
+                    AvgCaptureMs = x.AvgCaptureMs,
+                    AvgEncryptMs = x.AvgEncryptMs,
+                    AvgSendMs = x.AvgSendMs,
+                    AvgFrameKB = x.AvgFrameKB,
+                    BufferReadyPercent = x.BufferReadyPercent,
+                    FrameCount = x.FrameCount,
+                    FailedSends = x.FailedSends,
+                    CaptureFailures = x.CaptureFailures,
+                    TemperatureC = x.TemperatureC,
+                    HumidityPercent = x.HumidityPercent,
+                    DewPointC = x.DewPointC,
+                    TempHumiditySensorPresent = x.TempHumiditySensorPresent
+                })
+                .AsAsyncEnumerable();
+
+            await foreach (var sample in history)
+            {
+                yield return sample;
+            }
         }
     }
 }

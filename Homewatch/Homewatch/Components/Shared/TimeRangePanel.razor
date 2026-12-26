@@ -1,0 +1,229 @@
+@inject IUserTimeZoneService _userTimeZoneService
+
+<div class="time-range-panel @(IsInline ? "inline" : string.Empty)">
+    <div class="time-range-periods">
+        @foreach (var (duration, name) in Periods)
+        {
+            <button type="button"
+                    class="time-range-period @(IsSelected(duration) ? "selected" : string.Empty)"
+                    aria-pressed="@(IsSelected(duration) ? "true" : "false")"
+                    disabled="@IsDisabled"
+                    @onclick="() => SelectPeriodAsync(duration, name)">
+                @name
+            </button>
+        }
+    </div>
+    <div class="time-range-custom">
+        <SelectionAwareDateRangePicker @key="_dateRangePickerKey"
+                                       @bind-DateRange="_dateRange"
+                                       OnEndDateMissingChanged="ChangeEndDateMissingAsync"
+                                       PickerVariant="PickerVariant.Static"
+                                       ShowToolbar="false"
+                                       DisplayMonths="1"
+                                       MaxDate="@GetUserNow().Date"
+                                       Disabled="IsDisabled"
+                                       Elevation="0" />
+        <div class="time-range-times">
+            <MudTimePicker Label="Start Time"
+                           @bind-Time="_startTime"
+                           @bind-Time:after="ApplyInlineChangeAsync"
+                           Disabled="IsDisabled"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense" />
+            <MudTimePicker Label="End Time"
+                           @bind-Time="_endTime"
+                           @bind-Time:after="ApplyInlineChangeAsync"
+                           Disabled="IsDisabled"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense" />
+            @if (!string.IsNullOrEmpty(_message))
+            {
+                <MudText Typo="Typo.body2" Color="@(_isEndDateMissing ? Color.Default : Color.Error)" Class="time-range-message" role="alert">@_message</MudText>
+            }
+        </div>
+        @if (!IsInline)
+        {
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       FullWidth="true"
+                       OnClick="ApplyCustomRangeAsync">
+                Apply
+            </MudButton>
+        }
+    </div>
+</div>
+
+@code {
+    private TimeRange? _shownTimeRange;
+    private DateRange? _dateRange;
+    private TimeSpan? _startTime;
+    private TimeSpan? _endTime;
+    private DateTime? _shownStart;
+    private DateTime? _shownEnd;
+    private bool _isEndDateMissing;
+    private int _dateRangePickerKey;
+    private string _message = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<(TimeSpan Duration, string Name)> Periods { get; set; } = [];
+
+    [Parameter]
+    public TimeRange? TimeRange { get; set; }
+
+    [Parameter]
+    public TimeSpan? MaximumDuration { get; set; }
+
+    [Parameter]
+    public bool IsInline { get; set; }
+
+    [Parameter]
+    public bool IsDisabled { get; set; }
+
+    [Parameter]
+    public EventCallback<TimeRange?> OnTimeRangeChanged { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        var hasUnappliedChanges = !IsInline && _shownTimeRange != null;
+
+        if (TimeRange == null || TimeRange == _shownTimeRange || hasUnappliedChanges)
+        {
+            return;
+        }
+
+        ShowRangeInPickers(TimeRange);
+    }
+
+    private bool IsSelected(TimeSpan duration)
+    {
+        return TimeRange is { IsCustom: false } && TimeRange.Duration == duration;
+    }
+
+    private async Task SelectPeriodAsync(TimeSpan duration, string name)
+    {
+        await OnTimeRangeChanged.InvokeAsync(TimeRange.CreateLast(duration, name));
+    }
+
+    private async Task ChangeEndDateMissingAsync(bool isEndDateMissing)
+    {
+        _isEndDateMissing = isEndDateMissing;
+        _message = string.Empty;
+
+        await ApplyInlineChangeAsync();
+    }
+
+    private async Task ApplyInlineChangeAsync()
+    {
+        var isUnchanged = TimeRange != null && !_isEndDateMissing && GetPickedStart() == _shownStart && GetPickedEnd() == _shownEnd;
+
+        if (!IsInline || isUnchanged)
+        {
+            return;
+        }
+
+        await ApplyCustomRangeAsync();
+
+        if (!string.IsNullOrEmpty(_message))
+        {
+            await OnTimeRangeChanged.InvokeAsync(null);
+        }
+    }
+
+    private async Task ApplyCustomRangeAsync()
+    {
+        var start = GetPickedStart();
+        var end = GetPickedEnd();
+
+        if (_isEndDateMissing)
+        {
+            _message = "Select the end date";
+
+            return;
+        }
+
+        if (start == null || end == null)
+        {
+            _message = "Select a start and an end date and time";
+
+            return;
+        }
+
+        var now = GetUserNow();
+        var endsNow = (TimeRange is { EndsNow: true } && end == _shownEnd) || end >= now.AddMinutes(-1);
+
+        if (endsNow)
+        {
+            end = now;
+        }
+
+        if (end <= start)
+        {
+            _message = "The end must be after the start";
+
+            return;
+        }
+
+        if (end - start > MaximumDuration)
+        {
+            _message = $"The range can be at most {MaximumDuration.Value.TotalDays:0} days";
+
+            return;
+        }
+
+        _message = string.Empty;
+
+        await OnTimeRangeChanged.InvokeAsync(new TimeRange(
+            _userTimeZoneService.ToUtc(start.Value),
+            _userTimeZoneService.ToUtc(end.Value),
+            endsNow,
+            IsCustom: true,
+            GetCustomRangeName(start.Value, end.Value, endsNow)));
+    }
+
+    private void ShowRangeInPickers(TimeRange timeRange)
+    {
+        var start = _userTimeZoneService.ToLocal(timeRange.StartUtc);
+        var end = _userTimeZoneService.ToLocal(timeRange.EndUtc);
+
+        _shownTimeRange = timeRange;
+        _dateRange = new DateRange(start.Date, end.Date);
+        _startTime = new TimeSpan(start.Hour, start.Minute, 0);
+        _endTime = new TimeSpan(end.Hour, end.Minute, 0);
+        _shownStart = GetPickedStart();
+        _shownEnd = GetPickedEnd();
+        _message = string.Empty;
+
+        if (_isEndDateMissing)
+        {
+            _isEndDateMissing = false;
+            _dateRangePickerKey++;
+        }
+    }
+
+    private DateTime? GetPickedStart()
+    {
+        return _dateRange?.Start?.Date + _startTime;
+    }
+
+    private DateTime? GetPickedEnd()
+    {
+        return _dateRange?.End?.Date + _endTime;
+    }
+
+    private DateTime GetUserNow()
+    {
+        return _userTimeZoneService.ToLocal(DateTime.UtcNow);
+    }
+
+    private string GetCustomRangeName(DateTime start, DateTime end, bool endsNow)
+    {
+        if (endsNow)
+        {
+            return $"{start:MMM d, HH:mm} – now";
+        }
+
+        return start.Date == end.Date
+            ? $"{start:MMM d, HH:mm} – {end:HH:mm}"
+            : $"{start:MMM d} – {end:MMM d}";
+    }
+}

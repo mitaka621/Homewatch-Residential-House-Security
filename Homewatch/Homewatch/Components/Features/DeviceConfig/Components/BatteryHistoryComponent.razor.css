@@ -1,0 +1,9 @@
+.battery-history {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(119, 107, 231, 0.3);
+}
+
+.battery-history ::deep .smooth-line-chart-plot {
+    margin-inline: -8px;
+}

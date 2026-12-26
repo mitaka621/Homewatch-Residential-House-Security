@@ -1,3 +1,4 @@
+@using Homewatch.Contracts.Dtos.DeviceDtos
 @using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos
 @inject ISmokeAlarmDetectorManagerService _smokeAlarmDetectorManagerService;
 @inject ISmokeAlarmDetectorConfigurationService _smokeAlarmDetectorConfigurationService;
@@ -6,7 +7,7 @@
 <MudText Typo="Typo.h4" Class="mb-3">Configure device</MudText>
 
 <MudGrid Spacing="4">
-    <MudItem xs="12" md="5">
+    <MudItem xs="12" md="7">
         <div class="smoke-alarm-panel">
             <MudText Typo="Typo.subtitle1" Color="Color.Primary" Class="mb-3">
                 Device Status
@@ -35,40 +36,50 @@
             </div>
 
             <div class="smoke-alarm-stats">
-                <MudTooltip Placement="Placement.Top" Inline="false">
-                    <ChildContent>
-                        <div class="smoke-alarm-stat">
-                            <MudIcon Icon="@GetBatteryIcon()" Color="Color.Primary" />
-                            <div class="smoke-alarm-stat-text">
-                                <MudText Typo="Typo.h6" Class="smoke-alarm-stat-value">@_latestSmokeAlarmData.BatterySOCPercent.ToString("0.#") %</MudText>
-                                <MudText Typo="Typo.caption" Class="@(IsBatteryLow() ? "mud-warning-text" : "mud-text-secondary")">@GetBatteryCaption()</MudText>
-                                <MudProgressLinear Value="@_latestSmokeAlarmData.BatterySOCPercent"
-                                                   Color="@(IsBatteryLow() ? Color.Warning : Color.Success)"
-                                                   Rounded="true"
-                                                   Size="Size.Small"
-                                                   Class="mt-1" />
-                            </div>
-                        </div>
-                    </ChildContent>
-                    <TooltipContent>
-                        <MudText Typo="Typo.body2">Latest reported battery state of charge</MudText>
-                    </TooltipContent>
-                </MudTooltip>
-                <MudTooltip Placement="Placement.Top" Inline="false">
-                    <ChildContent>
-                        <div class="smoke-alarm-stat">
-                                <MudIcon Icon="@(IsOvercharged() ? Icons.Material.Filled.BatteryAlert : Icons.Material.Filled.Bolt)" Color="@(IsOvercharged() ? Color.Error : Color.Primary)" />
-                                <div class="smoke-alarm-stat-text" >
-                                    <MudText Typo="Typo.h6" Class="smoke-alarm-stat-value" Color="@(IsOvercharged() ? Color.Error : Color.Inherit)">@_latestSmokeAlarmData.BatteryVoltage.ToString("0.###") V</MudText>
-                                    <MudText Typo="Typo.caption" Class="@(IsOvercharged() ? "mud-error-text" : "mud-text-secondary")">@(IsOvercharged() ? "Overcharge" : "Battery Voltage")</MudText>
+                <div class="smoke-alarm-stat with-history">
+                    <MudTooltip Placement="Placement.Top" Inline="false">
+                        <ChildContent>
+                            <div class="smoke-alarm-stat-reading">
+                                <MudIcon Icon="@GetBatteryIcon()" Color="Color.Primary" />
+                                <div class="smoke-alarm-stat-text">
+                                    <MudText Typo="Typo.h6" Class="smoke-alarm-stat-value">@_latestSmokeAlarmData.BatterySOCPercent.ToString("0.#") %</MudText>
+                                    <MudText Typo="Typo.caption" Class="@(IsBatteryLow() ? "mud-warning-text" : "mud-text-secondary")">@GetBatteryCaption()</MudText>
+                                    <MudProgressLinear Value="@_latestSmokeAlarmData.BatterySOCPercent"
+                                                       Color="@(IsBatteryLow() ? Color.Warning : Color.Success)"
+                                                       Rounded="true"
+                                                       Size="Size.Small"
+                                                       Class="mt-1" />
                                 </div>
-                         </div>
-                    </ChildContent>
-                    <TooltipContent>
-                        <MudText Typo="Typo.body2">Latest reported battery voltage</MudText>
-                        <MudText Typo="Typo.body2">Overcharge limit: @_configurationModel.MaxVoltageOverchargeWarning.ToString("0.###") V</MudText>
-                    </TooltipContent>
-                </MudTooltip>
+                            </div>
+                        </ChildContent>
+                        <TooltipContent>
+                            <MudText Typo="Typo.body2">Latest reported battery state of charge</MudText>
+                        </TooltipContent>
+                    </MudTooltip>
+                    <BatteryHistoryComponent Metric="BatteryMetric.Percentage"
+                                             LoadReadings="LoadBatteryReadingsAsync"
+                                             LatestReading="GetLatestBatteryReading()" />
+                </div>
+                <div class="smoke-alarm-stat with-history">
+                    <MudTooltip Placement="Placement.Top" Inline="false">
+                        <ChildContent>
+                            <div class="smoke-alarm-stat-reading">
+                                    <MudIcon Icon="@(IsOvercharged() ? Icons.Material.Filled.BatteryAlert : Icons.Material.Filled.Bolt)" Color="@(IsOvercharged() ? Color.Error : Color.Primary)" />
+                                    <div class="smoke-alarm-stat-text" >
+                                        <MudText Typo="Typo.h6" Class="smoke-alarm-stat-value" Color="@(IsOvercharged() ? Color.Error : Color.Inherit)">@_latestSmokeAlarmData.BatteryVoltage.ToString("0.###") V</MudText>
+                                        <MudText Typo="Typo.caption" Class="@(IsOvercharged() ? "mud-error-text" : "mud-text-secondary")">@(IsOvercharged() ? "Overcharge" : "Battery Voltage")</MudText>
+                                    </div>
+                             </div>
+                        </ChildContent>
+                        <TooltipContent>
+                            <MudText Typo="Typo.body2">Latest reported battery voltage</MudText>
+                            <MudText Typo="Typo.body2">Overcharge limit: @_configurationModel.MaxVoltageOverchargeWarning.ToString("0.###") V</MudText>
+                        </TooltipContent>
+                    </MudTooltip>
+                    <BatteryHistoryComponent Metric="BatteryMetric.Voltage"
+                                             LoadReadings="LoadBatteryReadingsAsync"
+                                             LatestReading="GetLatestBatteryReading()" />
+                </div>
                 <MudTooltip Placement="Placement.Top" Inline="false">
                     <ChildContent>
                         <div class="smoke-alarm-stat">
@@ -105,7 +116,7 @@
         </div>
     </MudItem>
 
-    <MudItem xs="12" md="7">
+    <MudItem xs="12" md="5">
         <div class="smoke-alarm-panel">
             <MudText Typo="Typo.subtitle1" Color="Color.Primary" Class="mb-3">
                 Device Configuration
@@ -247,6 +258,23 @@
     private bool HasTelemetry()
     {
         return _latestSmokeAlarmData.LoggedTimeUTC != default;
+    }
+
+    private Task<List<BatteryReadingDto>> LoadBatteryReadingsAsync(DateTime startUtc, DateTime endUtc)
+    {
+        return _smokeAlarmDetectorManagerService.GetBatteryHistoryAsync(SmokeAlarmId, startUtc, endUtc);
+    }
+
+    private BatteryReadingDto? GetLatestBatteryReading()
+    {
+        return HasTelemetry()
+            ? new BatteryReadingDto
+            {
+                LoggedTimeUTC = _latestSmokeAlarmData.LoggedTimeUTC,
+                StateOfChargePercent = _latestSmokeAlarmData.BatterySOCPercent,
+                Voltage = _latestSmokeAlarmData.BatteryVoltage
+            }
+            : null;
     }
 
     private bool IsBatteryLow()

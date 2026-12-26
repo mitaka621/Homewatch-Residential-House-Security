@@ -15,6 +15,8 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         Task<double> GetTotalVideoChinksSizeInGBAsync();
 
+        Task<List<RecordedVideoHourDto>> GetRecordedVideoPerHourAsync(DateTime startUtc);
+
         Task<List<ReplayFootageAvailabilityModel>> GetFootageAvailabilityForEachSourceAsync(List<Guid> cameraIds, DateTime startDate, DateTime endDate);
     }
 }

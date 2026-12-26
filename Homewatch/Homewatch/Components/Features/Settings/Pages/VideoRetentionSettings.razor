@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @implements IDisposable
 
+@using Homewatch.Components.Features.Settings.Components
 @using Homewatch.Contracts.Constants
 @using Homewatch.Contracts.Dtos.RemoteStorageDtos
 @using Homewatch.Contracts.Dtos.SystemSettingsDtos
@@ -27,7 +28,7 @@
     <MudText Typo="Typo.h4">Video Retention</MudText>
 </MudStack>
 
-<MudStack Row="true">
+<MudStack Row="true" Wrap="Wrap.Wrap">
         <MudCard Elevation="4" Style="width:800px;">
             <MudCardHeader>
                 <CardHeaderContent>
@@ -196,64 +197,74 @@
                                     <MudProgressLinear Indeterminate="true" Color="Color.Primary" Rounded="true" Size="Size.Medium" />
                                 </MudStack>
                             }
+
+                            @if (target.Id != null && target.IsSyncEnabled)
+                            {
+                                <RemoteStorageSyncHistoryComponent @key="target.Id"
+                                                                   TargetId="target.Id.Value"
+                                                                   SyncStatus="_syncStatuses.GetValueOrDefault(target.Id.Value)" />
+                            }
                         </MudPaper>
                     }
                 </MudStack>
             </MudCardContent>
         </MudCard>
-        <MudCard Elevation="4" Style="width:800px; height:350px">
-            <MudCardHeader>
-                <CardHeaderContent>
-                    <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
-                        <MudIcon Icon="@Icons.Material.Filled.Storage" Color="Color.Primary" />
-                        <MudText Typo="Typo.h6">Local Server-Side Storage</MudText>
-                    </MudStack>
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">
-                        Retention settings for the localy saved/encoded footage.
-                    </MudText>
-                </CardHeaderContent>
-            </MudCardHeader>
-            <MudCardContent>
-                <MudStack Spacing="4">
-                    <MudSelect T="RetentionPeriod"
-                               Label="Encoded videos expire after"
-                               @bind-Value="_settings.EncodedVideoRetention"
-                               HelperText="Exported MP4 videos are removed from disk after this period.">
-                        @foreach (var period in Enum.GetValues<RetentionPeriod>())
-                        {
-                            <MudSelectItem Value="@period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
-                        }
-                    </MudSelect>
+        <div class="local-storage-column">
+            <RecordedVideoCard />
+            <MudCard Elevation="4" Style="width:800px; max-width:100%; min-height:350px">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
+                            <MudIcon Icon="@Icons.Material.Filled.Storage" Color="Color.Primary" />
+                            <MudText Typo="Typo.h6">Local Server-Side Storage</MudText>
+                        </MudStack>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            Retention settings for the localy saved/encoded footage.
+                        </MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudStack Spacing="4">
+                        <MudSelect T="RetentionPeriod"
+                                   Label="Encoded videos expire after"
+                                   @bind-Value="_settings.EncodedVideoRetention"
+                                   HelperText="Exported MP4 videos are removed from disk after this period.">
+                            @foreach (var period in Enum.GetValues<RetentionPeriod>())
+                            {
+                                <MudSelectItem Value="@period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
+                            }
+                        </MudSelect>
 
-                    <MudSelect T="RetentionPeriod"
-                               Label="Camera chunks removal"
-                               @bind-Value="_settings.CameraChunkRetention"
-                               HelperText="Recorded camera footage chunks and their metadata are deleted after this period.">
-                        @foreach (var period in Enum.GetValues<RetentionPeriod>())
+                        <MudSelect T="RetentionPeriod"
+                                   Label="Camera chunks removal"
+                                   @bind-Value="_settings.CameraChunkRetention"
+                                   HelperText="Recorded camera footage chunks and their metadata are deleted after this period.">
+                            @foreach (var period in Enum.GetValues<RetentionPeriod>())
+                            {
+                                <MudSelectItem Value="@period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudStack>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               StartIcon="@(_isSaving ? null : Icons.Material.Filled.Save)"
+                               OnClick="SaveServerSideStorageSettingsAsync"
+                               Disabled="_isSaving">
+                        @if (_isSaving)
                         {
-                            <MudSelectItem Value="@period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
+                            <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                            <MudText Class="ms-2">Saving</MudText>
                         }
-                    </MudSelect>
-                </MudStack>
-            </MudCardContent>
-            <MudCardActions>
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Primary"
-                           StartIcon="@(_isSaving ? null : Icons.Material.Filled.Save)"
-                           OnClick="SaveServerSideStorageSettingsAsync"
-                           Disabled="_isSaving">
-                    @if (_isSaving)
-                    {
-                        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                        <MudText Class="ms-2">Saving</MudText>
-                    }
-                    else
-                    {
-                        <MudText>Save</MudText>
-                    }
-                </MudButton>
-            </MudCardActions>
-        </MudCard>
+                        else
+                        {
+                            <MudText>Save</MudText>
+                        }
+                    </MudButton>
+                </MudCardActions>
+            </MudCard>
+        </div>
     </MudStack>
 </MudStack>
 

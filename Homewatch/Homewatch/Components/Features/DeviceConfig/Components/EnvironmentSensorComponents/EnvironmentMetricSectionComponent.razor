@@ -1,5 +1,6 @@
 @using Homewatch.Contracts.Dtos.EnvironmentSensorDtos
 @using System.Globalization
+@inject IEnvironmentSensorManagerService _environmentSensorManagerService
 
 <div class="environment-section">
     <div class="environment-section-header">
@@ -94,39 +95,46 @@
                 </div>
             }
         </div>
+    }
 
-        @if (Section.RangeSource != null)
-        {
-            <details class="environment-ranges">
-                <summary>What the values mean</summary>
-                <MudSimpleTable Dense="true" Class="environment-ranges-table mt-2">
-                    @foreach (var metricsWithSameBands in Section.Metrics.GroupBy(x => x.Bands))
-                    {
-                        <tbody>
-                            <tr class="environment-ranges-header">
-                                <th scope="col">@string.Join(", ", metricsWithSameBands.Select(x => x.Name)) @GetUnitText(metricsWithSameBands.First())</th>
-                                <th scope="col">Rating</th>
-                                <th scope="col">What it means</th>
+    <div class="environment-history">
+        <SmoothLineChart @ref="_historyChart" Title="History" Series="_history" Size="ChartSize.Small" IsInline="true" OnTimeRangeChanged="LoadHistoryAsync" />
+    </div>
+
+    @if (!_isEditingAlerts && Section.RangeSource != null)
+    {
+        <details class="environment-ranges">
+            <summary>What the values mean</summary>
+            <MudSimpleTable Dense="true" Class="environment-ranges-table mt-2">
+                @foreach (var metricsWithSameBands in Section.Metrics.GroupBy(x => x.Bands))
+                {
+                    <tbody>
+                        <tr class="environment-ranges-header">
+                            <th scope="col">@string.Join(", ", metricsWithSameBands.Select(x => x.Name)) @GetUnitText(metricsWithSameBands.First())</th>
+                            <th scope="col">Rating</th>
+                            <th scope="col">What it means</th>
+                        </tr>
+                        @for (var i = 0; i < metricsWithSameBands.Key.Count; i++)
+                        {
+                            var tableBand = metricsWithSameBands.Key[i];
+                            <tr class="@(metricsWithSameBands.Any(x => x.GetBand(Telemetry) == tableBand) ? "environment-current-range" : null)">
+                                <td class="environment-range-cell">@GetRangeText(metricsWithSameBands.Key, i)</td>
+                                <td><span class="environment-word @GetSeverityClass(tableBand)">@tableBand.Word</span></td>
+                                <td>@tableBand.Meaning</td>
                             </tr>
-                            @for (var i = 0; i < metricsWithSameBands.Key.Count; i++)
-                            {
-                                var tableBand = metricsWithSameBands.Key[i];
-                                <tr class="@(metricsWithSameBands.Any(x => x.GetBand(Telemetry) == tableBand) ? "environment-current-range" : null)">
-                                    <td class="environment-range-cell">@GetRangeText(metricsWithSameBands.Key, i)</td>
-                                    <td><span class="environment-word @GetSeverityClass(tableBand)">@tableBand.Word</span></td>
-                                    <td>@tableBand.Meaning</td>
-                                </tr>
-                            }
-                        </tbody>
-                    }
-                </MudSimpleTable>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@Section.RangeSource</MudText>
-            </details>
-        }
+                        }
+                    </tbody>
+                }
+            </MudSimpleTable>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@Section.RangeSource</MudText>
+        </details>
     }
 </div>
 
 @code {
+    [Parameter, EditorRequired]
+    public Guid DeviceId { get; set; }
+
     [Parameter, EditorRequired]
     public EnvironmentMetricSection Section { get; set; } = default!;
 
@@ -145,9 +153,55 @@
     [Parameter]
     public EventCallback OnConfigurationChanged { get; set; }
 
+    private readonly TimeSpan _offlineAfter = TimeSpan.FromMinutes(2);
+
+    private SmoothLineChart? _historyChart;
+    private List<SmoothLineChartSeries> _history = [];
+    private EnvironmentSensorPayloadDto? _newestTelemetry;
     private bool _isEditingAlerts;
 
     private bool HasAlertSettings => Section.Metrics.Any(x => x.AlertSettings != null);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Telemetry == null || ReferenceEquals(Telemetry, _newestTelemetry))
+        {
+            return;
+        }
+
+        _newestTelemetry = Telemetry;
+
+        if (_historyChart != null)
+        {
+            await _historyChart.AppendAsync(Telemetry.LoggedTimeUTC, Section.Metrics.Select(x => x.GetValue(Telemetry)).ToList());
+        }
+    }
+
+    private async Task LoadHistoryAsync(TimeRange timeRange)
+    {
+        var history = Section.Metrics
+            .Select(metric => new SmoothLineChartSeries
+            {
+                Name = metric.Name,
+                Unit = metric.Unit,
+                DecimalPlaces = metric.Format.SkipWhile(x => x != '.').Skip(1).Count(),
+                MaximumGap = _offlineAfter,
+                Points = []
+            })
+            .ToList();
+
+        await foreach (var telemetry in _environmentSensorManagerService.GetTelemetryHistoryAsync(DeviceId, timeRange.StartUtc, timeRange.EndUtc))
+        {
+            var time = MiscUtilities.GetUnixMilliseconds(telemetry.LoggedTimeUTC);
+
+            foreach (var (metric, series) in Section.Metrics.Zip(history))
+            {
+                series.Points.Add(new SmoothLineChartPoint(time, metric.GetValue(telemetry)));
+            }
+        }
+
+        _history = history;
+    }
 
     private async Task UpdateAsync(Action applyChange)
     {

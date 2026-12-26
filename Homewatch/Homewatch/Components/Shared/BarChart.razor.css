@@ -1,0 +1,20 @@
+.bar-chart {
+    position: relative;
+    height: 340px;
+}
+
+.bar-chart-canvas {
+    position: absolute;
+    inset: 0;
+}
+
+.bar-chart-message {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mud-palette-text-secondary);
+    font-size: 0.875rem;
+    pointer-events: none;
+}

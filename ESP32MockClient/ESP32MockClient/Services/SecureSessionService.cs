@@ -26,6 +26,7 @@ public class SecureSessionService : IDisposable
 
     private readonly TimeSpan _reconnectDelay = TimeSpan.FromSeconds(5);
     private readonly VideoFrameLoader _frameLoader;
+    private readonly CameraTelemetrySimulator _telemetrySimulator = new();
 
     private TcpClient? _tcpClient;
     private NetworkStream? _stream;
@@ -233,7 +234,7 @@ public class SecureSessionService : IDisposable
 
         try
         {
-            var telemetry = BuildTelemetry();
+            var telemetry = _telemetrySimulator.GetPayload(width, height);
 
             var plaintext = new byte[10 + telemetry.Length + jpeg.Length];
             BinaryPrimitives.WriteUInt32BigEndian(plaintext.AsSpan(0, 4), width);
@@ -274,26 +275,6 @@ public class SecureSessionService : IDisposable
             Console.WriteLine($"[Stream] Send failed: {ex.Message}");
             return false;
         }
-    }
-
-    private static byte[] BuildTelemetry()
-    {
-        var telemetry = new byte[44];
-        telemetry[0] = 2;
-
-        var fpsX10 = (ushort)(1000.0 / Math.Max(1, MockClientConfiguration.FrameDelayMs) * 10);
-        BinaryPrimitives.WriteUInt16BigEndian(telemetry.AsSpan(1, 2), fpsX10);
-
-        telemetry[34] = 0x02;
-
-        BinaryPrimitives.WriteInt16BigEndian(telemetry.AsSpan(35, 2), 2200);
-        BinaryPrimitives.WriteUInt16BigEndian(telemetry.AsSpan(37, 2), 5000);
-        BinaryPrimitives.WriteInt16BigEndian(telemetry.AsSpan(39, 2), 1110);
-        telemetry[41] = 0x07;
-        telemetry[42] = 0x00;
-        telemetry[43] = 0x00;
-
-        return telemetry;
     }
 
     private bool IsSessionActive()

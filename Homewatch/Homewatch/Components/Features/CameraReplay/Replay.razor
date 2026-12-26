@@ -20,418 +20,380 @@
 
 <PageTitle>Replay - Homewatch</PageTitle>
 
-<MudText Typo="Typo.h3" Class="mb-4" Color="Color.Primary">
-    <MudIcon Icon="@Icons.Material.Filled.VideoLibrary" Class="mr-3 icon-to-hide-on-mobile" />
-    Video Replay & Events
-</MudText>
+<div class="replay-page">
+    <MudText Typo="Typo.h3" Class="mb-4" Color="Color.Primary">
+        <MudIcon Icon="@Icons.Material.Filled.VideoLibrary" Class="mr-3 icon-to-hide-on-mobile" />
+        Video Replay & Events
+    </MudText>
 
-<MudPaper Elevation="4" Class="pa-6 mb-6" Style="border-radius: 20px;">
-    <MudGrid >
-        <MudItem xs="12" lg="6">
-            <div class="interval-groups">
-                <div class="interval-group">
-                    <MudText Typo="Typo.caption" Class="interval-group-label">
-                        Interval Start
-                    </MudText>
-                    <div class="interval-fields">
-                        <MudDatePicker Label="Date"
-                            @bind-Date="_selectedStartDate"
-                            @bind-Date:after="OnStartDateChanged"
-                            MaxDate="@GetUserNow().Date" />
-                        <MudTimePicker Label="Time"
-                            @bind-Time="_selectedStartTime"
-                            @bind-Time:after="UpdateFootageAvailability" />
-                    </div>
+    <div class="replay-layout">
+        <MudPaper Elevation="4" Class="replay-filter-card">
+            <div class="replay-time-range">
+                <TimeRangePanel Periods="_periods"
+                                TimeRange="_selectedTimeRange"
+                                MaximumDuration="_maximumReplayDuration"
+                                IsInline="true"
+                                IsDisabled="_isFiltering"
+                                OnTimeRangeChanged="ChangeTimeRangeAsync" />
+            </div>
+            <div class="replay-filter-fields">
+                <div class="replay-filter-column">
+                    <MudSelectExtended T="NameAndIdWithStatusModel" Label="Camera Filter"
+                        MultiSelection="true"
+                        ItemCollection="_allCamerasNameAndId"
+                        PopoverClass="@(_showUnpairedCameras ? string.Empty : "hide-unpaired-cameras")"
+                        SearchBox="true"
+                        SearchBoxAutoFocus="true"
+                        SearchBoxClearable="true"
+                        SearchBoxVariant="Variant.Text"
+                        SearchBoxPlaceholder="Search cameras..."
+                        SearchFunc="@CameraFilterSearch"
+                        ToStringFunc="@(camera => GetCameraLabel(camera))"
+                        @bind-SelectedValues="_selectedCameraIds"
+                        @bind-SelectedValues:after="UpdateFootageAvailability">
+                        <ItemTemplate>
+                            <MudCheckBox T="bool"
+                                Value="@context.IsSelected"
+                                Color="Color.Primary"
+                                Dense="true"
+                                Style="pointer-events: none;" />
+                            <div class="mud-list-item-text-extended @(context.Value?.PairStatus == DevicePairStatus.Paired ? string.Empty : "unpaired-camera")">
+                                <MudText Typo="Typo.body1">@GetCameraLabel(context.Value)</MudText>
+                            </div>
+                        </ItemTemplate>
+                        <StaticContent>
+                            <MudStack Row="true" Justify="Justify.FlexStart" Style="width:100%">
+                                <MudSwitch T="bool"
+                                           Value="_showUnpairedCameras"
+                                           ValueChanged="OnShowUnpairedCamerasChanged"
+                                           Label="Show unpaired cameras"
+                                           Color="Color.Primary"
+                                           Class="ml-4" />
+                            </MudStack>
+                        </StaticContent>
+                    </MudSelectExtended>
+                    <MudSelect T="Guid" Label="Footage Source Location"
+                               @bind-Value="_selectedFootageTargetLocationId"
+                               ToStringFunc="@(locationId => GetFootageAvailabilityLocation(locationId)?.LocationName ?? string.Empty)"
+                               MultiSelection="false">
+                        @foreach (var locationId in _replayFootageAvailabilityLocations.Select(x => x.LocationId))
+                        {
+                            <MudSelectItem Value="@locationId">
+                                @{
+                                    var location = GetFootageAvailabilityLocation(locationId);
+                                }
+                                @if (location != null)
+                                {
+                                    <MudGrid>
+                                        <MudItem xs="12" lg="8">
+                                            <MudText>@location.LocationName</MudText>
+                                        </MudItem>
+                                        <MudItem xs="12" lg="4">
+                                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.FlexEnd">
+                                                <MudProgressLinear Style="width:50px" Color="@(location.AvailabilityPercentage < 70 ? Color.Error : Color.Success)" Value="location.AvailabilityPercentage" />
+                                                <MudText Style="text-wrap:nowrap" Typo="Typo.subtitle1">@Math.Floor(location.AvailabilityPercentage) %</MudText>
+                                            </MudStack>
+                                        </MudItem>
+                                    </MudGrid>
+                                }
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
                 </div>
-                <div class="interval-group">
-                    <MudText Typo="Typo.caption" Class="interval-group-label">
-                        Interval End
-                    </MudText>
-                    <div class="interval-fields">
-                        <MudDatePicker Label="Date"
-                            @bind-Date="_selectedEndDate"
-                            @bind-Date:after="OnEndDateChanged"
-                            MaxDate="@GetUserNow().Date" />
-                        <MudTimePicker Label="Time"
-                            @bind-Time="_selectedEndTime"
-                            @bind-Time:after="UpdateFootageAvailability" />
-                    </div>
+                <div class="replay-filter-column">
+                    <MudSelect T="CameraEvents" Label="Event Type Filter"
+                        @bind-SelectedValues="_selectedEventTypes"
+                        MultiSelection="true">
+                        @foreach (var item in Enum.GetValues<CameraEvents>())
+                        {
+                            <MudSelectItem Value="@item">
+                                @MiscUtilities.GetDisplayNameAttributeValue(item)
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudButton Class="replay-apply-button" Variant="Variant.Filled" Color="Color.Primary" OnClick="FilterCameras" Disabled="_isFiltering || _selectedTimeRange == null">
+                        @if (_isFiltering)
+                        {
+                            <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                            <MudText Class="ms-2">Processing</MudText>
+                        }
+                        else
+                        {
+                            <MudText>Apply Filters</MudText>
+                        }
+                    </MudButton>
                 </div>
             </div>
-        </MudItem>
-        <MudItem xs="12" md="6" lg="3">
-            <MudSelectExtended T="NameAndIdWithStatusModel" Label="Camera Filter"
-                Class="mb-3"
-                MultiSelection="true"
-                ItemCollection="_allCamerasNameAndId"
-                PopoverClass="@(_showUnpairedCameras ? string.Empty : "hide-unpaired-cameras")"
-                SearchBox="true"
-                SearchBoxAutoFocus="true"
-                SearchBoxClearable="true"
-                SearchBoxVariant="Variant.Text"
-                SearchBoxPlaceholder="Search cameras..."
-                SearchFunc="@CameraFilterSearch"
-                ToStringFunc="@(camera => GetCameraLabel(camera))"
-                @bind-SelectedValues="_selectedCameraIds"
-                @bind-SelectedValues:after="UpdateFootageAvailability">
-                <ItemTemplate>
-                    <MudCheckBox T="bool"
-                        Value="@context.IsSelected"
-                        Color="Color.Primary"
-                        Dense="true"
-                        Style="pointer-events: none;" />
-                    <div class="mud-list-item-text-extended @(context.Value?.PairStatus == DevicePairStatus.Paired ? string.Empty : "unpaired-camera")">
-                        <MudText Typo="Typo.body1">@GetCameraLabel(context.Value)</MudText>
-                    </div>
-                </ItemTemplate>
-                <StaticContent>
-                    <MudStack Row="true" Justify="Justify.FlexStart" Style="width:100%">
-                        <MudSwitch T="bool"
-                                   Value="_showUnpairedCameras"
-                                   ValueChanged="OnShowUnpairedCamerasChanged"
-                                   Label="Show unpaired cameras"
-                                   Color="Color.Primary"
-                                   Class="ml-4" />
-                    </MudStack>
-                </StaticContent>
-            </MudSelectExtended>
-            <MudSelect T="Guid" Label="Footage Source Location"
-                       @bind-Value="_selectedFootageTargetLocationId"
-                       ToStringFunc="@(locationId => GetFootageAvailabilityLocation(locationId)?.LocationName ?? string.Empty)"
-                       Class="mt-5"
-                       MultiSelection="false">
-                @foreach (var locationId in _replayFootageAvailabilityLocations.Select(x => x.LocationId))
-                {
-                    <MudSelectItem Value="@locationId">
-                        @{
-                            var location = GetFootageAvailabilityLocation(locationId);
-                        }
-                        @if (location != null)
-                        {
-                            <MudGrid>
-                                <MudItem xs="12" lg="8">
-                                    <MudText>@location.LocationName</MudText>
-                                </MudItem>
-                                <MudItem xs="12" lg="4">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.FlexEnd">
-                                        <MudProgressLinear Style="width:50px" Color="@(location.AvailabilityPercentage < 70 ? Color.Error : Color.Success)" Value="location.AvailabilityPercentage" />
-                                        <MudText Style="text-wrap:nowrap" Typo="Typo.subtitle1">@Math.Floor(location.AvailabilityPercentage) %</MudText>
-                                    </MudStack>
-                                </MudItem>
-                            </MudGrid>
-                        }
-                    </MudSelectItem>
-                }
-            </MudSelect>
-        </MudItem>
-        <MudItem xs="12" md="6" lg="3">
-            <MudSelect T="CameraEvents" Label="Event Type Filter"
-                @bind-SelectedValues="_selectedEventTypes"
-                Class="mb-3"
-                MultiSelection="true">
-                @foreach (var item in Enum.GetValues<CameraEvents>())
-                {
-                    <MudSelectItem Value="@item">
-                        @MiscUtilities.GetDisplayNameAttributeValue(item)
-                    </MudSelectItem>
-                }
-            </MudSelect>
-        </MudItem>
-        <MudText Color="Color.Error" Class="ml-6">@_error</MudText>
-        <MudItem xs="12">
-            <MudStack Row="true" Justify="Justify.SpaceBetween">
-                <MudStack Row="true">
-                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => AutoApplyFilters(10)" Disabled="_isFiltering">
-                        10 Minutes Ago
-                    </MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => AutoApplyFilters(30)" Disabled="_isFiltering">
-                        30 Minutes Ago
-                    </MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => AutoApplyFilters(60)" Disabled="_isFiltering">
-                        1 hour Ago
-                    </MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => AutoApplyFilters(60*5)" Disabled="_isFiltering">
-                        5 hours Ago
-                    </MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => AutoApplyFilters(60*10)" Disabled="_isFiltering">
-                        10 hours Ago
-                    </MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => AutoApplyFilters(60*24)" Disabled="_isFiltering">
-                        1 day Ago
-                    </MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="() => AutoApplyFilters(60*24*2)" Disabled="_isFiltering">
-                        2 days Ago
-                    </MudButton>
-                </MudStack>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="FilterCameras" Disabled="_isFiltering">
-                    @if (_isFiltering)
-                    {
-                        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                        <MudText Class="ms-2">Processing</MudText>
-                    }
-                    else
-                    {
-                        <MudText>Apply Filters</MudText>
-                    }
-                </MudButton>
-            </MudStack> 
-        </MudItem>
-    </MudGrid>
-</MudPaper>
-@if (_currentCameras.Count == 0)
-{
-    <MudPaper Elevation="2" Class="pa-8 text-center">
-        <MudIcon Icon="@Icons.Material.Outlined.VideoLibrary" Size="Size.Large" Color="Color.Secondary" Class="mb-4" />
-        <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mb-2">No Cameras Found</MudText>
-        <MudText Typo="Typo.body1" Color="Color.Secondary">
-            Adjust your filters to see available cameras and recordings
-        </MudText>
-    </MudPaper>
-}
-else
-{
-    <MudStack Spacing="4">
-        @foreach (var camera in _currentCameras)
+        </MudPaper>
+        @if (_currentCameras.Count == 0)
         {
-            <MudCard Elevation="8" 
-                Class="camera-timeline-card">
-                <MudCardContent Class="pa-4">
-                    <MudGrid AlignItems="Center">
-                        <MudItem xs="12" md="5" lg="4">
-                            <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Style="height:100%">
-                                <div class="video-container" @onclick="() => OpenFullScreen(camera.Id)">
-                                    <!-- player -->
-                                    <video id="video-@camera.Id"></video>
-                                    <div class="video-loader">
-                                        <div class="video-loader-spinner"></div>
-                                    </div>
-                                    <div class="camera-overlay">
-                                        <MudIcon Icon="@Icons.Material.Filled.Fullscreen"
-                                                 Color="Color.Primary"
-                                                 Size="Size.Large" />
-                                    </div>
-                                </div>
-                            </MudStack>                        
-                        </MudItem>       
-                        <MudItem xs="12" md="7" lg="8">
-                            <div class="timeline-section">
-                                <div class="timeline-header mb-3">
-                                    <MudText Typo="Typo.subtitle1" Color="Color.Primary">
-                                        <MudIcon Icon="@Icons.Material.Filled.Timeline" Size="Size.Small" Class="mr-2" />
-                                        Event Timeline - @camera.Name
-                                    </MudText>
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                        @_appliedStartDateTime?.ToString("MMM dd, HH:mm") to @_appliedEndDateTime?.ToString("MMM dd, HH:mm")
-                                    </MudText>
-                                </div>
-                                <MudStack Justify="Justify.Center" Style="height:80%">
-                                    <div class="timeline-container">
-                                        <div class="timeline-track">
-                                            <!-- time markers-->
-                                            @{
-                                                var playlist = _hLSPlaylists.FirstOrDefault(p => p.CameraId == camera.Id);
-                                                var incrementMinutes = Math.Max(1, _totalTimelineDurationInMinutes / _maxNumberOfTimeMarkersPerCamera);
-                                                var lastMarkerMinute = _totalTimelineDurationInMinutes / incrementMinutes * incrementMinutes;
-                                                var timelineMaxWidth = _totalTimelineDurationInMinutes > 0 ? (double)lastMarkerMinute / _totalTimelineDurationInMinutes * 100 : 100;
-                                            }
-                                            <div style="display:flex; position:absolute; justify-content:space-between; width:@timelineMaxWidth%">
-                                                @if (_totalTimelineDurationInMinutes > 0)
-                                                {
-                                                    @for (int minute = 0; minute <= _totalTimelineDurationInMinutes; minute += incrementMinutes)
-                                                    {
-                                                        var currentTime = _appliedStartDateTime?.AddMinutes(minute);
+            <MudPaper Elevation="2" Class="replay-empty-state">
+                <MudIcon Icon="@Icons.Material.Outlined.VideoLibrary" Size="Size.Large" Color="Color.Secondary" Class="mb-4" />
+                <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mb-2">No Cameras Found</MudText>
+                <MudText Typo="Typo.body1" Color="Color.Secondary">
+                    Adjust your filters to see available cameras and recordings
+                </MudText>
+            </MudPaper>
+        }
+        else
+        {
+            <MudStack Spacing="4">
+                @foreach (var camera in _currentCameras)
+                {
+                    <MudCard Elevation="8" 
+                        Class="camera-timeline-card">
+                        <MudCardContent Class="pa-4">
+                            <MudGrid AlignItems="Center">
+                                <MudItem xs="12" md="5" lg="4">
+                                    <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Style="height:100%">
+                                        <div class="video-container" @onclick="() => OpenFullScreen(camera.Id)">
+                                            <!-- player -->
+                                            <video id="video-@camera.Id"></video>
+                                            <div class="video-loader">
+                                                <div class="video-loader-spinner"></div>
+                                            </div>
+                                            <div class="camera-overlay">
+                                                <MudIcon Icon="@Icons.Material.Filled.Fullscreen"
+                                                         Color="Color.Primary"
+                                                         Size="Size.Large" />
+                                            </div>
+                                        </div>
+                                    </MudStack>                        
+                                </MudItem>       
+                                <MudItem xs="12" md="7" lg="8">
+                                    <div class="timeline-section">
+                                        <div class="timeline-header mb-3">
+                                            <MudText Typo="Typo.subtitle1" Color="Color.Primary">
+                                                <MudIcon Icon="@Icons.Material.Filled.Timeline" Size="Size.Small" Class="mr-2" />
+                                                Event Timeline - @camera.Name
+                                            </MudText>
+                                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                                @_appliedStartDateTime?.ToString("MMM dd, HH:mm") to @_appliedEndDateTime?.ToString("MMM dd, HH:mm")
+                                            </MudText>
+                                        </div>
+                                        <MudStack Justify="Justify.Center" Style="height:80%">
+                                            <div class="timeline-container">
+                                                <div class="timeline-track">
+                                                    <!-- time markers-->
+                                                    @{
+                                                        var playlist = _hLSPlaylists.FirstOrDefault(p => p.CameraId == camera.Id);
+                                                        var incrementMinutes = Math.Max(1, _totalTimelineDurationInMinutes / _maxNumberOfTimeMarkersPerCamera);
+                                                        var lastMarkerMinute = _totalTimelineDurationInMinutes / incrementMinutes * incrementMinutes;
+                                                        var timelineMaxWidth = _totalTimelineDurationInMinutes > 0 ? (double)lastMarkerMinute / _totalTimelineDurationInMinutes * 100 : 100;
+                                                    }
+                                                    <div style="display:flex; position:absolute; justify-content:space-between; width:@timelineMaxWidth%">
+                                                        @if (_totalTimelineDurationInMinutes > 0)
+                                                        {
+                                                            @for (int minute = 0; minute <= _totalTimelineDurationInMinutes; minute += incrementMinutes)
+                                                            {
+                                                                var currentTime = _appliedStartDateTime?.AddMinutes(minute);
 
-                                                        <MudStack Class="@(minute != 0 && minute + incrementMinutes <= _totalTimelineDurationInMinutes ? "hidden" : string.Empty)"
-                                                                  Style="gap:0 !important; width: 5px;"
-                                                                  AlignItems="AlignItems.Center"
-                                                                  Spacing="0">
+                                                                <MudStack Class="@(minute != 0 && minute + incrementMinutes <= _totalTimelineDurationInMinutes ? "hidden" : string.Empty)"
+                                                                          Style="gap:0 !important; width: 5px;"
+                                                                          AlignItems="AlignItems.Center"
+                                                                          Spacing="0">
 
-                                                            <div class="timeline-marker"></div>
-                                                            <div class="marker-label" style="display:flex; flex-direction:column; align-items:center">
-                                                                <div>@currentTime!.Value.ToString("HH:mm")</div>
-                                                                <div>@currentTime!.Value.ToString("MMM d")</div>
+                                                                    <div class="timeline-marker"></div>
+                                                                    <div class="marker-label" style="display:flex; flex-direction:column; align-items:center">
+                                                                        <div>@currentTime!.Value.ToString("HH:mm")</div>
+                                                                        <div>@currentTime!.Value.ToString("MMM d")</div>
+                                                                    </div>
+                                                                </MudStack>
+                                                            }
+                                                        }
+
+                                                    </div>
+                                                    <!-- events -->
+                                                    <div class="timeline-events">
+                                                        @if (playlist != null)
+                                                        {
+                                                            var eventStart = _appliedStartDateTime;
+                                                            var eventEnd = _appliedEndDateTime;
+
+                                                            if (eventStart == null || eventEnd == null)
+                                                            {
+                                                                return;
+                                                            }
+
+                                                            var totalTimelineMinutes = (eventEnd.Value - eventStart.Value).TotalMinutes;
+
+                                                            var eventProperties = playlist.GetType()
+                                                                .GetProperties()
+                                                                .Where(p =>
+                                                                    p.PropertyType.IsGenericType &&
+                                                                    p.PropertyType.GetGenericTypeDefinition() == typeof(List<>) &&
+                                                                    p.PropertyType.GetGenericArguments()[0] == typeof(VideoChunkDateTimeEventDto));
+
+                                                            foreach (var eventProperty in eventProperties)
+                                                            {
+                                                                var events = (List<VideoChunkDateTimeEventDto>)eventProperty.GetValue(playlist)!;
+
+                                                                if (events.Count < 100)
+                                                                {
+                                                                    foreach (var eventItem in events)
+                                                                    {
+                                                                        var localEventStart = _userTimeZoneService.ToLocal(eventItem.EventStartTime);
+                                                                        var localEventEnd = _userTimeZoneService.ToLocal(eventItem.EventEndTime);
+
+                                                                        var eventStartOffset = (localEventStart - eventStart.Value).TotalMinutes;
+                                                                        var eventDuration = (localEventEnd - localEventStart).TotalMinutes;
+
+                                                                        var leftPos = Math.Clamp(eventStartOffset / totalTimelineMinutes * 100, 0, 100);
+                                                                        var widthPercent = Math.Clamp(eventDuration / totalTimelineMinutes * 100, 0, 100 - leftPos);
+
+                                                                        <div class="timeline-event @eventProperty.Name"
+                                                                             style="left: @(leftPos.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%;
+                                                                            width: @(widthPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%;"
+                                                                             title="Available: @localEventStart.ToString("HH:mm:ss") - @localEventEnd.ToString("HH:mm:ss")">
+                                                                        </div>
+                                                                    }
+                                                                }
+                                                                else
+                                                                {
+                                                                    List<VideoChunkDateTimeEventDto> combinedEvents = new();
+
+                                                                    var firstEvent = events.First();
+
+                                                                    var previousChunk = new VideoChunkDateTimeEventDto()
+                                                                    {
+                                                                        EventStartTime = _userTimeZoneService.ToLocal(MiscUtilities.FloorToSecond(firstEvent.EventStartTime)),
+                                                                        EventEndTime = _userTimeZoneService.ToLocal(MiscUtilities.FloorToSecond(firstEvent.EventEndTime))
+                                                                    };
+
+                                                                    combinedEvents.Add(previousChunk);
+
+                                                                    foreach (var eventItem in events.Skip(1))
+                                                                    {
+                                                                        var localEventStart = _userTimeZoneService.ToLocal(MiscUtilities.FloorToSecond(eventItem.EventStartTime));
+                                                                        var localEventEnd = _userTimeZoneService.ToLocal(MiscUtilities.FloorToSecond(eventItem.EventEndTime));
+
+                                                                        if (previousChunk.EventEndTime == localEventStart || previousChunk.EventEndTime == localEventStart.AddSeconds(-1))
+                                                                        {
+                                                                            previousChunk.EventEndTime = localEventEnd;
+
+                                                                            continue;
+                                                                        }
+
+                                                                        previousChunk = new VideoChunkDateTimeEventDto()
+                                                                        {
+                                                                            EventStartTime = localEventStart,
+                                                                            EventEndTime = localEventEnd
+                                                                        };
+
+                                                                        combinedEvents.Add(previousChunk);
+                                                                    }
+
+                                                                    foreach (var combinedEvent in combinedEvents)
+                                                                    {
+                                                                        var eventStartOffset = (combinedEvent.EventStartTime - eventStart.Value).TotalMinutes;
+                                                                        var eventDuration = (combinedEvent.EventEndTime - combinedEvent.EventStartTime).TotalMinutes;
+
+                                                                        var leftPos = Math.Clamp(eventStartOffset / totalTimelineMinutes * 100, 0, 100);
+                                                                        var widthPercent = Math.Clamp(eventDuration / totalTimelineMinutes * 100, 0, 100 - leftPos);
+
+                                                                        <div class="timeline-event @eventProperty.Name"
+                                                                             style="left: @(leftPos.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%;
+                                                                            width: @(widthPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%;"
+                                                                             title="Available: @combinedEvent.EventStartTime.ToString("HH:mm:ss") - @combinedEvent.EventEndTime.ToString("HH:mm:ss")">
+                                                                        </div>
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    </div>
+                                                    <!--Camera timeline cursor -->
+                                                    <input id="timeline-cursor-@camera.Id"
+                                                           type="range"
+                                                           min="0"
+                                                           max="100"
+                                                           step="0.01"
+                                                           value="0"
+                                                           class="timeline-range-cursor" />
+                                                </div>
+                                                <div class="timeline-controls mt-2">
+                                                    <div class="d-flex justify-space-between align-center">
+                                                        <MudStack Row="true">
+                                                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                                                Current Time: <span id="current-time-@camera.Id">@_appliedStartDateTime?.ToString("HH:mm:ss")</span>
+                                                            </MudText>
+                                                            <div class="timeline-sync-controls">
+                                                                <input id="camera-sync-enabled-@camera.Id" type="checkbox" checked />
+                                                                <label for="camera-sync-enabled-@camera.Id" class="timeline-sync-label">Sync With Other Cameras</label>
                                                             </div>
                                                         </MudStack>
-                                                    }
-                                                }
-
-                                            </div>
-                                            <!-- events -->
-                                            <div class="timeline-events">
-                                                @if (playlist != null)
-                                                {
-                                                    var eventStart = _appliedStartDateTime;
-                                                    var eventEnd = _appliedEndDateTime;
-
-                                                    if (eventStart == null || eventEnd == null)
-                                                    {
-                                                        return;
-                                                    }
-
-                                                    var totalTimelineMinutes = (eventEnd.Value - eventStart.Value).TotalMinutes;
-
-                                                    var eventProperties = playlist.GetType()
-                                                        .GetProperties()
-                                                        .Where(p =>
-                                                            p.PropertyType.IsGenericType &&
-                                                            p.PropertyType.GetGenericTypeDefinition() == typeof(List<>) &&
-                                                            p.PropertyType.GetGenericArguments()[0] == typeof(VideoChunkDateTimeEventDto));
-
-                                                    foreach (var eventProperty in eventProperties)
-                                                    {
-                                                        var events = (List<VideoChunkDateTimeEventDto>)eventProperty.GetValue(playlist)!;
-
-                                                        if (events.Count < 100)
-                                                        {
-                                                            foreach (var eventItem in events)
-                                                            {
-                                                                var localEventStart = _userTimeZoneService.ToLocal(eventItem.EventStartTime);
-                                                                var localEventEnd = _userTimeZoneService.ToLocal(eventItem.EventEndTime);
-
-                                                                var eventStartOffset = (localEventStart - eventStart.Value).TotalMinutes;
-                                                                var eventDuration = (localEventEnd - localEventStart).TotalMinutes;
-
-                                                                var leftPos = Math.Clamp(eventStartOffset / totalTimelineMinutes * 100, 0, 100);
-                                                                var widthPercent = Math.Clamp(eventDuration / totalTimelineMinutes * 100, 0, 100 - leftPos);
-
-                                                                <div class="timeline-event @eventProperty.Name"
-                                                                     style="left: @(leftPos.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%;
-                                                                    width: @(widthPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%;"
-                                                                     title="Available: @localEventStart.ToString("HH:mm:ss") - @localEventEnd.ToString("HH:mm:ss")">
-                                                                </div>
-                                                            }
-                                                        }
-                                                        else
-                                                        {
-                                                            List<VideoChunkDateTimeEventDto> combinedEvents = new();
-
-                                                            var firstEvent = events.First();
-
-                                                            var previousChunk = new VideoChunkDateTimeEventDto()
-                                                            {
-                                                                EventStartTime = _userTimeZoneService.ToLocal(MiscUtilities.FloorToSecond(firstEvent.EventStartTime)),
-                                                                EventEndTime = _userTimeZoneService.ToLocal(MiscUtilities.FloorToSecond(firstEvent.EventEndTime))
-                                                            };
-
-                                                            combinedEvents.Add(previousChunk);
-
-                                                            foreach (var eventItem in events.Skip(1))
-                                                            {
-                                                                var localEventStart = _userTimeZoneService.ToLocal(MiscUtilities.FloorToSecond(eventItem.EventStartTime));
-                                                                var localEventEnd = _userTimeZoneService.ToLocal(MiscUtilities.FloorToSecond(eventItem.EventEndTime));
-
-                                                                if (previousChunk.EventEndTime == localEventStart || previousChunk.EventEndTime == localEventStart.AddSeconds(-1))
-                                                                {
-                                                                    previousChunk.EventEndTime = localEventEnd;
-
-                                                                    continue;
-                                                                }
-
-                                                                previousChunk = new VideoChunkDateTimeEventDto()
-                                                                {
-                                                                    EventStartTime = localEventStart,
-                                                                    EventEndTime = localEventEnd
-                                                                };
-
-                                                                combinedEvents.Add(previousChunk);
-                                                            }
-
-                                                            foreach (var combinedEvent in combinedEvents)
-                                                            {
-                                                                var eventStartOffset = (combinedEvent.EventStartTime - eventStart.Value).TotalMinutes;
-                                                                var eventDuration = (combinedEvent.EventEndTime - combinedEvent.EventStartTime).TotalMinutes;
-
-                                                                var leftPos = Math.Clamp(eventStartOffset / totalTimelineMinutes * 100, 0, 100);
-                                                                var widthPercent = Math.Clamp(eventDuration / totalTimelineMinutes * 100, 0, 100 - leftPos);
-
-                                                                <div class="timeline-event @eventProperty.Name"
-                                                                     style="left: @(leftPos.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%;
-                                                                    width: @(widthPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))%;"
-                                                                     title="Available: @combinedEvent.EventStartTime.ToString("HH:mm:ss") - @combinedEvent.EventEndTime.ToString("HH:mm:ss")">
-                                                                </div>
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            </div>
-                                            <!--Camera timeline cursor -->
-                                            <input id="timeline-cursor-@camera.Id"
-                                                   type="range"
-                                                   min="0"
-                                                   max="100"
-                                                   step="0.01"
-                                                   value="0"
-                                                   class="timeline-range-cursor" />
-                                        </div>
-                                        <div class="timeline-controls mt-2">
-                                            <div class="d-flex justify-space-between align-center">
-                                                <MudStack Row="true">
-                                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                        Current Time: <span id="current-time-@camera.Id">@_appliedStartDateTime?.ToString("HH:mm:ss")</span>
-                                                    </MudText>
-                                                    <div class="timeline-sync-controls">
-                                                        <input id="camera-sync-enabled-@camera.Id" type="checkbox" checked />
-                                                        <label for="camera-sync-enabled-@camera.Id" class="timeline-sync-label">Sync With Other Cameras</label>
+                                                        <MudButton StartIcon="@Icons.Material.Filled.Download"
+                                                                   Color="Color.Primary"
+                                                                   Size="Size.Small"
+                                                                   Variant="Variant.Filled"
+                                                                   OnClick="() => ExportCameraAsync(camera.Id)">
+                                                            Export
+                                                        </MudButton>
                                                     </div>
-                                                </MudStack>
-                                                <MudButton StartIcon="@Icons.Material.Filled.Download"
-                                                           Color="Color.Primary"
-                                                           Size="Size.Small"
-                                                           Variant="Variant.Filled"
-                                                           OnClick="() => ExportCameraAsync(camera.Id)">
-                                                    Export
-                                                </MudButton>
+                                                </div>
                                             </div>
-                                        </div>
+                                            <div class="playback-controls">
+                                                <div class="playback-speed-track playback-speed-track-rewind">
+                                                    @for (var exponent = 0; exponent <= _maxPlaybackRateExponent; exponent++)
+                                                    {
+                                                        <span class="playback-speed-mark @GetPlaybackSpeedMarkClass(exponent)" style="--mark-position: @GetPlaybackSpeedMarkPosition(exponent)">-@(1 << exponent)x</span>
+                                                    }
+                                                    <input id="rewind-slider-@camera.Id"
+                                                           type="range"
+                                                           min="0"
+                                                           max="@_maxPlaybackRateExponent"
+                                                           step="0.05"
+                                                           value="0"
+                                                           title="Hold and drag left to rewind"
+                                                           class="playback-speed-slider" />
+                                                </div>
+                                                <button id="play-pause-@camera.Id" type="button" class="playback-toggle" aria-label="Play">
+                                                    <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Class="playback-icon-play" />
+                                                    <MudIcon Icon="@Icons.Material.Filled.Pause" Class="playback-icon-pause" />
+                                                </button>
+                                                <div class="playback-speed-track">
+                                                    @for (var exponent = 0; exponent <= _maxPlaybackRateExponent; exponent++)
+                                                    {
+                                                        <span class="playback-speed-mark @GetPlaybackSpeedMarkClass(exponent)" style="--mark-position: @GetPlaybackSpeedMarkPosition(exponent)">@(1 << exponent)x</span>
+                                                    }
+                                                    <input id="forward-slider-@camera.Id"
+                                                           type="range"
+                                                           min="0"
+                                                           max="@_maxPlaybackRateExponent"
+                                                           step="0.05"
+                                                           value="0"
+                                                           title="Hold and drag right to fast forward"
+                                                           class="playback-speed-slider" />
+                                                </div>
+                                            </div>
+                                        </MudStack>
                                     </div>
-                                    <div class="playback-controls">
-                                        <div class="playback-speed-track playback-speed-track-rewind">
-                                            @for (var exponent = 0; exponent <= _maxPlaybackRateExponent; exponent++)
-                                            {
-                                                <span class="playback-speed-mark @GetPlaybackSpeedMarkClass(exponent)" style="--mark-position: @GetPlaybackSpeedMarkPosition(exponent)">-@(1 << exponent)x</span>
-                                            }
-                                            <input id="rewind-slider-@camera.Id"
-                                                   type="range"
-                                                   min="0"
-                                                   max="@_maxPlaybackRateExponent"
-                                                   step="0.05"
-                                                   value="0"
-                                                   title="Hold and drag left to rewind"
-                                                   class="playback-speed-slider" />
-                                        </div>
-                                        <button id="play-pause-@camera.Id" type="button" class="playback-toggle" aria-label="Play">
-                                            <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Class="playback-icon-play" />
-                                            <MudIcon Icon="@Icons.Material.Filled.Pause" Class="playback-icon-pause" />
-                                        </button>
-                                        <div class="playback-speed-track">
-                                            @for (var exponent = 0; exponent <= _maxPlaybackRateExponent; exponent++)
-                                            {
-                                                <span class="playback-speed-mark @GetPlaybackSpeedMarkClass(exponent)" style="--mark-position: @GetPlaybackSpeedMarkPosition(exponent)">@(1 << exponent)x</span>
-                                            }
-                                            <input id="forward-slider-@camera.Id"
-                                                   type="range"
-                                                   min="0"
-                                                   max="@_maxPlaybackRateExponent"
-                                                   step="0.05"
-                                                   value="0"
-                                                   title="Hold and drag right to fast forward"
-                                                   class="playback-speed-slider" />
-                                        </div>
-                                    </div>
-                                </MudStack>
-                            </div>
-                        </MudItem>
-                    </MudGrid>
-                </MudCardContent>
-            </MudCard>
+                                </MudItem>
+                            </MudGrid>
+                        </MudCardContent>
+                    </MudCard>
+                }
+            </MudStack>
         }
-    </MudStack>
-}
+    </div>
+</div>
 
 @code {
     private const int _maxNumberOfTimeMarkersPerCamera=10;
     private const int _maxPlaybackRateExponent = 4;
     private const int _footageAvailabilityDebounceMilliseconds = 300;
+
+    private static readonly List<(TimeSpan Duration, string Name)> _periods =
+    [
+        (TimeSpan.FromMinutes(10), "10 Minutes"),
+        (TimeSpan.FromMinutes(30), "30 Minutes"),
+        (TimeSpan.FromHours(1), "1 Hour"),
+        (TimeSpan.FromHours(5), "5 Hours"),
+        (TimeSpan.FromHours(10), "10 Hours"),
+        (TimeSpan.FromDays(1), "1 Day"),
+        (TimeSpan.FromDays(2), "2 Days")
+    ];
+
+    private readonly TimeSpan _maximumReplayDuration = TimeSpan.FromDays(31);
 
     private List<NameAndIdWithStatusModel> _allCamerasNameAndId = new();
     private List<CameraDisplayModel> _currentCameras = new();
@@ -439,16 +401,12 @@ else
     private Guid _selectedFootageTargetLocationId = Guid.Empty;
     private IEnumerable<NameAndIdWithStatusModel> _selectedCameraIds = new List<NameAndIdWithStatusModel>();
     private IEnumerable<CameraEvents> _selectedEventTypes = Enum.GetValues<CameraEvents>();
-    private DateTime? _selectedStartDate;
-    private DateTime? _selectedEndDate;
-    private TimeSpan? _selectedStartTime;
-    private TimeSpan? _selectedEndTime;
+    private TimeRange? _selectedTimeRange;
     private DateTime? _appliedStartDateTime;
     private DateTime? _appliedEndDateTime;
     private Guid _appliedFootageTargetLocationId = Guid.Empty;
     private List<HLSPlaylistDto> _hLSPlaylists = new();
     private bool _isFiltering = false;
-    private string _error = string.Empty;
     private int _totalTimelineDurationInMinutes=0;
     private Guid _currentUserId;
     private bool _showUnpairedCameras = false;
@@ -456,7 +414,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        SetDefaultInterval();
+        SetDefaultTimeRange();
 
         var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
         Guid.TryParse(authState.User.FindFirst(CustomClaimTypes.Id)?.Value, out _currentUserId);
@@ -475,24 +433,17 @@ else
 
         await _userTimeZoneService.EnsureInitializedAsync();
 
-        SetDefaultInterval();
+        SetDefaultTimeRange();
 
         StateHasChanged();
     }
 
-    private DateTime GetUserNow()
+    private void SetDefaultTimeRange()
     {
-        return _userTimeZoneService.ToLocal(DateTime.UtcNow);
-    }
+        var endUtc = MiscUtilities.FloorToSecond(DateTime.UtcNow);
+        var startOfDay = _userTimeZoneService.ToLocal(endUtc).Date;
 
-    private void SetDefaultInterval()
-    {
-        var now = GetUserNow();
-
-        _selectedStartDate = now.Date;
-        _selectedStartTime = TimeSpan.Zero;
-        _selectedEndDate = now.Date;
-        _selectedEndTime = new TimeSpan(now.Hour, now.Minute, 0);
+        _selectedTimeRange = new TimeRange(_userTimeZoneService.ToUtc(startOfDay), endUtc, EndsNow: false, IsCustom: true, "Today");
     }
 
     private string GetCameraLabel(NameAndIdWithStatusModel? camera)
@@ -528,22 +479,16 @@ else
         return GetCameraLabel(camera).Contains(searchText, StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task OnStartDateChanged()
+    private async Task ChangeTimeRangeAsync(TimeRange? timeRange)
     {
-        if (_selectedStartDate > _selectedEndDate)
-        {
-            _selectedEndDate = _selectedStartDate;
-        }
-
-        await UpdateFootageAvailability();
-    }
-
-    private async Task OnEndDateChanged()
-    {
-        if (_selectedEndDate < _selectedStartDate)
-        {
-            _selectedStartDate = _selectedEndDate;
-        }
+        _selectedTimeRange = timeRange == null
+            ? null
+            : timeRange with
+            {
+                StartUtc = MiscUtilities.FloorToSecond(timeRange.StartUtc),
+                EndUtc = MiscUtilities.FloorToSecond(timeRange.EndUtc),
+                EndsNow = false
+            };
 
         await UpdateFootageAvailability();
     }
@@ -603,20 +548,14 @@ else
             return availabilityLocations;
         }
 
-        var startDateTime = GetSelectedStartDateTime();
-        var endDateTime = GetSelectedEndDateTime();
-
-        if (startDateTime == null || endDateTime == null || endDateTime < startDateTime)
+        if (_selectedTimeRange == null)
         {
             return null;
         }
 
-        var startDateTimeUtc = _userTimeZoneService.ToUtc(startDateTime.Value);
-        var endDateTimeUtc = _userTimeZoneService.ToUtc(endDateTime.Value);
-
         var selectedCameraIdsList = _selectedCameraIds.Select(x => x.Id).Distinct().ToList();
 
-        return await _videoReplayService.GetFootageAvailabilityForEachSourceAsync(selectedCameraIdsList, startDateTimeUtc, endDateTimeUtc);
+        return await _videoReplayService.GetFootageAvailabilityForEachSourceAsync(selectedCameraIdsList, _selectedTimeRange.StartUtc, _selectedTimeRange.EndUtc);
     }
 
     private ReplayFootageAvailabilityModel? GetFootageAvailabilityLocation(Guid locationId)
@@ -624,44 +563,20 @@ else
         return _replayFootageAvailabilityLocations.FirstOrDefault(x => x.LocationId == locationId);
     }
 
-    private (DateTime StartDateTime, DateTime EndDateTime)? ValidateAndExtractStartAndEndDates()
-    {
-        var startDateTime = GetSelectedStartDateTime();
-        var endDateTime = GetSelectedEndDateTime();
-
-        if (startDateTime == null || endDateTime == null || _selectedCameraIds.Count() == 0)
-        {
-            _currentCameras = new();
-            return null;
-        }
-
-        if (endDateTime < startDateTime)
-        {
-            _error = "The start date and time cannot be before the end date and time";
-
-            return null;
-        }
-
-        _error = string.Empty;
-
-        return (startDateTime.Value, endDateTime.Value);
-    }
-
     private async Task FilterCameras()
     {
-        var interval = ValidateAndExtractStartAndEndDates();
+        var timeRange = _selectedTimeRange;
 
-        if (interval == null)
+        if (timeRange == null || !_selectedCameraIds.Any())
         {
+            _currentCameras = new();
+
             return;
         }
 
         try
         {
             _isFiltering = true;
-
-            var startDateTimeUtc = _userTimeZoneService.ToUtc(interval.Value.StartDateTime);
-            var endDateTimeUtc = _userTimeZoneService.ToUtc(interval.Value.EndDateTime);
 
             var selectedCameraIdsList = _selectedCameraIds.Select(x=>x.Id).Distinct().ToList();
 
@@ -670,7 +585,7 @@ else
             List<HLSPlaylistDto> hLSPlaylists=new();
 
             hLSPlaylists = await _videoReplayService
-                    .GenerateHLSPlaylistsAsync(selectedCameraIdsList, startDateTimeUtc, endDateTimeUtc, _selectedFootageTargetLocationId);
+                    .GenerateHLSPlaylistsAsync(selectedCameraIdsList, timeRange.StartUtc, timeRange.EndUtc, _selectedFootageTargetLocationId);
 
             var missingChunks = hLSPlaylists.SelectMany(x => x.MissingVideoChunkEvents.Select(x=>x.TotalDuration))
                 .Distinct();
@@ -679,8 +594,8 @@ else
 
             _currentCameras = cameras;
             _hLSPlaylists = hLSPlaylists;
-            _appliedStartDateTime = interval.Value.StartDateTime;
-            _appliedEndDateTime = interval.Value.EndDateTime;
+            _appliedStartDateTime = _userTimeZoneService.ToLocal(timeRange.StartUtc);
+            _appliedEndDateTime = _userTimeZoneService.ToLocal(timeRange.EndUtc);
             _appliedFootageTargetLocationId = _selectedFootageTargetLocationId;
             _totalTimelineDurationInMinutes = GetTimelineDurationInMinutes();
         }
@@ -758,20 +673,6 @@ else
         _snackbar.Add("Export started. Track its progress in the export manager.", Severity.Success);
     }
 
-    private DateTime? GetSelectedStartDateTime()
-    {
-        if (_selectedStartDate.HasValue && _selectedStartTime.HasValue)
-            return _selectedStartDate.Value.Date.Add(_selectedStartTime.Value);
-        return null;
-    }
-
-    private DateTime? GetSelectedEndDateTime()
-    {
-        if (_selectedEndDate.HasValue && _selectedEndTime.HasValue)
-            return _selectedEndDate.Value.Date.Add(_selectedEndTime.Value);
-        return null;
-    }
-
     private static string GetPlaybackSpeedMarkPosition(int exponent)
     {
         return ((double)exponent / _maxPlaybackRateExponent).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
@@ -797,19 +698,6 @@ else
         return 0;
     }
 
-    private async Task AutoApplyFilters(int minutesAgo)
-    {
-        var now = GetUserNow();
-        var start = now.AddMinutes(-minutesAgo);
-
-        _selectedStartDate = start.Date;
-        _selectedStartTime = new TimeSpan(start.Hour, start.Minute, start.Second);
-        _selectedEndDate = now.Date;
-        _selectedEndTime = new TimeSpan(now.Hour, now.Minute, now.Second);
-
-        await UpdateFootageAvailability();
-    }
-
     public async ValueTask DisposeAsync()
     {
         try
@@ -817,7 +705,7 @@ else
             await _js.InvokeVoidAsync("destroyAllHlsStreams");
             await _js.InvokeVoidAsync("resetTimelines");
         }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException)
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
         {
         }
     }

@@ -8,6 +8,14 @@
     white-space: nowrap;
 }
 
+.local-storage-column {
+    display: flex;
+    flex: 1 1 500px;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
 .sync-status-list {
     margin: 0;
     padding-left: 20px;

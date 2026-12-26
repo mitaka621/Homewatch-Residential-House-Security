@@ -1,0 +1,65 @@
+@using Homewatch.Contracts.Dtos.DeviceDtos
+
+<div class="battery-history">
+    <SmoothLineChart @ref="_chart"
+                     Title="History"
+                     Series="_history"
+                     Size="ChartSize.Small"
+                     IsInline="true"
+                     ShowHighestAndLowest="false"
+                     InitialPeriod="_initialPeriod"
+                     OnTimeRangeChanged="LoadHistoryAsync" />
+</div>
+
+@code {
+    private readonly TimeSpan _initialPeriod = TimeSpan.FromDays(30);
+    private readonly TimeSpan _maximumGap = TimeSpan.FromDays(3);
+
+    private SmoothLineChart? _chart;
+    private List<SmoothLineChartSeries> _history = [];
+
+    [Parameter, EditorRequired]
+    public BatteryMetric Metric { get; set; }
+
+    [Parameter, EditorRequired]
+    public Func<DateTime, DateTime, Task<List<BatteryReadingDto>>> LoadReadings { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public BatteryReadingDto? LatestReading { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (LatestReading == null || _chart == null)
+        {
+            return;
+        }
+
+        await _chart.AppendAsync(LatestReading.LoggedTimeUTC, [GetValue(LatestReading)]);
+    }
+
+    private async Task LoadHistoryAsync(TimeRange timeRange)
+    {
+        var readings = await LoadReadings(timeRange.StartUtc, timeRange.EndUtc);
+        var isPercentage = Metric == BatteryMetric.Percentage;
+
+        _history =
+        [
+            new SmoothLineChartSeries
+            {
+                Name = isPercentage ? "Battery" : "Voltage",
+                Unit = isPercentage ? "%" : "V",
+                DecimalPlaces = isPercentage ? 1 : 3,
+                MaximumValue = isPercentage ? 100 : null,
+                MaximumGap = _maximumGap,
+                Points = readings
+                    .Select(x => new SmoothLineChartPoint(MiscUtilities.GetUnixMilliseconds(x.LoggedTimeUTC), GetValue(x)))
+                    .ToList()
+            }
+        ];
+    }
+
+    private double GetValue(BatteryReadingDto reading)
+    {
+        return Metric == BatteryMetric.Percentage ? reading.StateOfChargePercent : reading.Voltage;
+    }
+}

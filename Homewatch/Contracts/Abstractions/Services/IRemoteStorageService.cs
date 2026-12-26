@@ -14,5 +14,7 @@ namespace Homewatch.Contracts.Abstractions.Services
         Task<RemoteStorageOperationResultDto> VerifyTargetAsync(RemoteStorageTargetModel target);
 
         Task<RemoteStorageOperationResultDto> DeleteTargetAsync(Guid targetId);
+
+        Task<List<RemoteStorageSyncSampleDto>> GetSyncHistoryAsync(Guid targetId, DateTime startUtc, DateTime endUtc);
     }
 }
