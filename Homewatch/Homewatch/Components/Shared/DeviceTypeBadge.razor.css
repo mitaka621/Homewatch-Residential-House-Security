@@ -1,0 +1,31 @@
+.device-type-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--device-type-badge-size, 28px);
+    height: var(--device-type-badge-size, 28px);
+    border-radius: 8px;
+    background: rgba(30, 30, 46, 0.85);
+    border: 1px solid rgba(119, 107, 231, 0.35);
+    color: #b9b2f5;
+    cursor: help;
+    transition: border-color 150ms ease, color 150ms ease;
+}
+
+.device-type-badge:hover,
+.device-type-badge:focus-visible {
+    border-color: var(--mud-palette-primary);
+    color: #fff;
+    outline: none;
+}
+
+.device-type-badge ::deep .mud-icon-root {
+    font-size: 1.05rem;
+}
+
+.device-type-badge-tooltip {
+    display: flex;
+    flex-direction: column;
+    max-width: 220px;
+    text-align: left;
+}

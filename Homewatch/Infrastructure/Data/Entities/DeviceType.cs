@@ -20,6 +20,11 @@ namespace Homewatch.Infrastructure.Data.Entities
 
         public required DateTime IconUpdatedAt { get; set; }
 
+        public DeviceTypeAttributes Attributes { get; set; }
+
+        [MaxLength(100)]
+        public string? MainBoard { get; set; }
+
         public DeviceTypeCategories DeviceCategory { get; set; }
     }
 }

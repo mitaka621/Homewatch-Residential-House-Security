@@ -1,17 +1,60 @@
 using Homewatch.Contracts.Abstractions.Repositories;
 using Homewatch.Contracts.Dtos.TelemetryDtos;
+using Homewatch.Contracts.Enums;
 using Homewatch.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Homewatch.Infrastructure.Repositories
 {
-    public class CameraTelemetryRepository : ICameraTelemetryRepository
+    public class CameraTelemetryRepository : ICameraTelemetryRepository, IDeviceTelemetryRepository
     {
+        private const int _deletionBatchSize = 10000;
+
         private readonly IDbContextFactory<HomewatchDBContext> _dbContextFactory;
+
+        public DeviceTypeCategories DeviceCategory => DeviceTypeCategories.Camera;
 
         public CameraTelemetryRepository(IDbContextFactory<HomewatchDBContext> dbContextFactory)
         {
             _dbContextFactory = dbContextFactory;
+        }
+
+        public async Task<Dictionary<Guid, DateTime>> GetLatestTelemetryTimesAsync()
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+            return await db.Devices
+                .AsNoTracking()
+                .Where(x => x.DeviceType.DeviceCategory == DeviceCategory)
+                .Select(x => new
+                {
+                    x.Id,
+                    LatestTelemetryTime = db.CameraTelemetry.Where(t => t.CameraId == x.Id).Max(t => (DateTime?)t.TimestampUtc)
+                })
+                .Where(x => x.LatestTelemetryTime != null)
+                .ToDictionaryAsync(x => x.Id, x => x.LatestTelemetryTime!.Value);
+        }
+
+        public async Task<int> DeleteTelemetryOlderThanAsync(Guid deviceId, DateTime cutoffUtc)
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+            var deletedCount = 0;
+            int batchCount;
+
+            do
+            {
+                batchCount = await db.CameraTelemetry
+                    .Where(x => x.CameraId == deviceId && x.TimestampUtc < cutoffUtc)
+                    .OrderBy(x => x.TimestampUtc)
+                    .Take(_deletionBatchSize)
+                    .ExecuteDeleteAsync();
+
+                deletedCount += batchCount;
+            }
+            while (batchCount == _deletionBatchSize);
+
+            return deletedCount;
         }
 
         public async Task<CameraTelemetryAveragesDto> GetAveragesAsync(Guid cameraId, DateTime startUtc, DateTime endUtc)

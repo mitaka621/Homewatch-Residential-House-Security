@@ -224,11 +224,81 @@ namespace Homewatch.Infrastructure.Migrations
                     b.ToTable("Devices");
                 });
 
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.DeviceCategorySettings", b =>
+                {
+                    b.Property<int>("DeviceCategory")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExpectedCommunicationPeriod")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MissedCommunicationAction")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PreviewVideoName")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("PreviewVideoUpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TelemetryRetention")
+                        .HasColumnType("int");
+
+                    b.HasKey("DeviceCategory");
+
+                    b.ToTable("DeviceCategorySettings");
+
+                    b.HasData(
+                        new
+                        {
+                            DeviceCategory = 0,
+                            ExpectedCommunicationPeriod = 1,
+                            MissedCommunicationAction = 0,
+                            TelemetryRetention = 8
+                        },
+                        new
+                        {
+                            DeviceCategory = 1,
+                            ExpectedCommunicationPeriod = 9,
+                            MissedCommunicationAction = 0,
+                            TelemetryRetention = 8
+                        },
+                        new
+                        {
+                            DeviceCategory = 2,
+                            ExpectedCommunicationPeriod = 9,
+                            MissedCommunicationAction = 0,
+                            TelemetryRetention = 8
+                        },
+                        new
+                        {
+                            DeviceCategory = 3,
+                            ExpectedCommunicationPeriod = 1,
+                            MissedCommunicationAction = 0,
+                            PreviewVideoName = "environment-sensor.webm",
+                            PreviewVideoUpdatedAt = new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Utc),
+                            TelemetryRetention = 8
+                        },
+                        new
+                        {
+                            DeviceCategory = 4,
+                            ExpectedCommunicationPeriod = 0,
+                            MissedCommunicationAction = 0,
+                            PreviewVideoName = "vent-fan.webm",
+                            PreviewVideoUpdatedAt = new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Utc),
+                            TelemetryRetention = 8
+                        });
+                });
+
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.DeviceType", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attributes")
+                        .HasColumnType("int");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
@@ -245,6 +315,10 @@ namespace Homewatch.Infrastructure.Migrations
                     b.Property<DateTime>("IconUpdatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("MainBoard")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -253,6 +327,73 @@ namespace Homewatch.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("DeviceTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("2b6e8ce5-b91c-489c-89a8-08df24a1ffad"),
+                            Attributes = 1,
+                            Description = "Mock camera, which streams the videos from a list of mp4 files through the mock client.",
+                            DeviceCategory = 0,
+                            IconName = "camera.svg",
+                            IconUpdatedAt = new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Name = "Camera Mock"
+                        },
+                        new
+                        {
+                            Id = new Guid("520fd1ac-d582-4f36-781f-08df24923dd8"),
+                            Attributes = 24,
+                            Description = "Camera with lid, movement and rotation detection. If tampering is detected, the alarm sounds.",
+                            DeviceCategory = 0,
+                            IconName = "camera.svg",
+                            IconUpdatedAt = new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Utc),
+                            MainBoard = "Freenove ESP32-S3 WROOM",
+                            Name = "ESP32-S3 With Tamper Protection"
+                        },
+                        new
+                        {
+                            Id = new Guid("a6cd3578-acd5-4354-1901-08df053f58df"),
+                            Attributes = 2,
+                            Description = "Listens to a regular smoke detector and alerts the server when it sounds. Sends a health report every 24 hours.",
+                            DeviceCategory = 1,
+                            IconName = "smoke-alarm.svg",
+                            IconUpdatedAt = new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Utc),
+                            MainBoard = "ESP32-S3 Super Mini",
+                            Name = "Smoke Alarm Detector"
+                        },
+                        new
+                        {
+                            Id = new Guid("4e652a6c-6b7e-4d88-dfb5-08df5f9e2100"),
+                            Attributes = 2,
+                            Description = "Detects water along a sensing rope and alerts the server right away. Sends a health report every 24 hours.",
+                            DeviceCategory = 2,
+                            IconName = "water-leak.svg",
+                            IconUpdatedAt = new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Utc),
+                            MainBoard = "ESP32-S3 Super Mini",
+                            Name = "Water Leak Detector"
+                        },
+                        new
+                        {
+                            Id = new Guid("735222f1-daba-4d61-2ba9-08df606d416c"),
+                            Attributes = 8,
+                            Description = "Measures temperature, humidity, carbon dioxide, fine particles, volatile organic compounds and nitrogen oxides.",
+                            DeviceCategory = 3,
+                            IconName = "environment-sensor.png",
+                            IconUpdatedAt = new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Utc),
+                            MainBoard = "ESP32-S3 Super Mini",
+                            Name = "Environment Sensor"
+                        },
+                        new
+                        {
+                            Id = new Guid("7068fa7f-2d54-460b-9f22-4d81068eb6d1"),
+                            Attributes = 4,
+                            Description = "Ventilates the room with a fan behind a motorized door.",
+                            DeviceCategory = 4,
+                            IconName = "vent-fan.png",
+                            IconUpdatedAt = new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Utc),
+                            MainBoard = "ESP32 DevKit",
+                            Name = "Vent Fan"
+                        });
                 });
 
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.EmailNotificationSettings", b =>

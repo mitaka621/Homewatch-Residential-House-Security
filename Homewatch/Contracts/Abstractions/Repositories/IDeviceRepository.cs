@@ -22,6 +22,8 @@ namespace Homewatch.Contracts.Abstractions.Repositories
 
         Task<bool> SetDeviceStatusAsync(Guid deviceId, DevicePairStatus newStatus, IUnitOfWork? uow = null);
 
+        Task<List<DeviceResponseStateDto>> GetPairedDeviceResponseStatesAsync(DeviceTypeCategories category);
+
         Task<bool> UpdateDeviceIpAsync(Guid deviceId, string newIpv4, IUnitOfWork? uow = null);
 
         Task<List<DeviceWithPreprovisionAttemptsDto>> GetAllDevicesAsync(params List<Guid> ids);

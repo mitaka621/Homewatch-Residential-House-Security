@@ -3,6 +3,7 @@ using Homewatch.Contracts.Abstractions.Services;
 using Homewatch.Contracts.Dtos.RemoteStorageDtos;
 using Homewatch.Contracts.Dtos.SystemSettingsDtos;
 using Homewatch.Contracts.Dtos.VideoChunkDtos;
+using Homewatch.Contracts.Enums;
 using Homewatch.Core.Utilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -21,6 +22,8 @@ namespace Homewatch.Core.BackgroundServices
         private readonly ISmbConnectionService _smbConnectionService;
         private readonly IVideoChunkReplicationRepository _videoChunkReplicationRepository;
         private readonly INotificationRepository _notificationRepository;
+        private readonly IDeviceCategorySettingsService _deviceCategorySettingsService;
+        private readonly Dictionary<DeviceTypeCategories, IDeviceTelemetryRepository> _telemetryRepositories;
         private readonly ILogger<BackgroundCleanupService> _logger;
         private readonly TimeSpan _cleanupInterval;
 
@@ -34,6 +37,8 @@ namespace Homewatch.Core.BackgroundServices
             ISmbConnectionService smbConnectionService,
             IVideoChunkReplicationRepository videoChunkReplicationRepository,
             INotificationRepository notificationRepository,
+            IDeviceCategorySettingsService deviceCategorySettingsService,
+            IEnumerable<IDeviceTelemetryRepository> telemetryRepositories,
             IConfiguration configuration,
             ILogger<BackgroundCleanupService> logger)
         {
@@ -46,6 +51,8 @@ namespace Homewatch.Core.BackgroundServices
             _smbConnectionService = smbConnectionService;
             _videoChunkReplicationRepository = videoChunkReplicationRepository;
             _notificationRepository = notificationRepository;
+            _deviceCategorySettingsService = deviceCategorySettingsService;
+            _telemetryRepositories = telemetryRepositories.ToDictionary(x => x.DeviceCategory);
             _logger = logger;
 
             _cleanupInterval = TimeSpan.FromMinutes(int.Parse(
@@ -84,6 +91,7 @@ namespace Homewatch.Core.BackgroundServices
             await RunStepAsync("expired remote camera chunks", CleanupExpiredCameraChunksFromAllRemoteStoragesAsync);
             await RunStepAsync("video chunk records without footage", DeleteDbVideoChunkRecordsWithNoFootagePresentAnywhereAsync);
             await RunStepAsync("dismissed notifications", () => CleanupDismissedNotificationsAsync(settings));
+            await RunStepAsync("expired telemetry", CleanupExpiredTelemetryAsync);
         }
 
         private async Task RunStepAsync(string stepName, Func<Task> step)
@@ -254,6 +262,37 @@ namespace Homewatch.Core.BackgroundServices
             }
 
             _logger.LogInformation("Deleted {deletedRecordsCount} video chunkl db records, since the footage associated with them, was already deleted from all sources", deletedRecordsCount);
+        }
+
+        private async Task CleanupExpiredTelemetryAsync()
+        {
+            foreach (var categorySettings in await _deviceCategorySettingsService.GetAllAsync())
+            {
+                var retention = categorySettings.TelemetryRetention.ToTimeSpan();
+
+                if (retention == null || !_telemetryRepositories.TryGetValue(categorySettings.DeviceCategory, out var telemetryRepository))
+                {
+                    continue;
+                }
+
+                await RunStepAsync($"expired {categorySettings.DeviceCategory} telemetry", () => DeleteExpiredTelemetryAsync(telemetryRepository, DateTime.UtcNow - retention.Value));
+            }
+        }
+
+        private async Task DeleteExpiredTelemetryAsync(IDeviceTelemetryRepository telemetryRepository, DateTime cutoffUtc)
+        {
+            var deletedCount = 0;
+
+            foreach (var (deviceId, latestTelemetryTime) in await telemetryRepository.GetLatestTelemetryTimesAsync())
+            {
+                //the latest record stays, because the last known state of the device is read from it
+                deletedCount += await telemetryRepository.DeleteTelemetryOlderThanAsync(deviceId, latestTelemetryTime < cutoffUtc ? latestTelemetryTime : cutoffUtc);
+            }
+
+            if (deletedCount > 0)
+            {
+                _logger.LogInformation("Deleted {Count} expired {DeviceCategory} telemetry records.", deletedCount, telemetryRepository.DeviceCategory);
+            }
         }
 
         private async Task CleanupDismissedNotificationsAsync(SystemSettingsDto settings)

@@ -1,0 +1,24 @@
+@inject IDeviceTypeVideoStorageService _deviceTypeVideoStorageService
+
+<div class="device-category-picture">
+    @if (Settings?.GetPreviewVideoUrl(_deviceTypeVideoStorageService) is { } previewVideoUrl)
+    {
+        <video class="device-category-video"
+               src="@previewVideoUrl"
+               preload="auto"
+               muted
+               playsinline
+               aria-hidden="true"></video>
+    }
+    <MudIcon Icon="@DeviceCategoryAppearance.GetIcon(Category)"
+             Color="@DeviceCategoryAppearance.GetColor(Category)"
+             Class="device-category-icon" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public DeviceTypeCategories Category { get; set; }
+
+    [Parameter]
+    public DeviceCategorySettingsModel? Settings { get; set; }
+}

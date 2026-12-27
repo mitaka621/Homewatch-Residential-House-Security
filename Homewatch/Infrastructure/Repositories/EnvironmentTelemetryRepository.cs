@@ -1,5 +1,6 @@
 using Homewatch.Contracts.Abstractions.Repositories;
 using Homewatch.Contracts.Dtos.EnvironmentSensorDtos;
+using Homewatch.Contracts.Enums;
 using Homewatch.Infrastructure.Data;
 using Homewatch.Infrastructure.Data.Entities;
 using MapsterMapper;
@@ -7,15 +8,57 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Homewatch.Infrastructure.Repositories
 {
-    public class EnvironmentTelemetryRepository : IEnvironmentTelemetryRepository
+    public class EnvironmentTelemetryRepository : IEnvironmentTelemetryRepository, IDeviceTelemetryRepository
     {
+        private const int _deletionBatchSize = 10000;
+
         private readonly IDbContextFactory<HomewatchDBContext> _dbContextFactory;
         private readonly IMapper _mapper;
+
+        public DeviceTypeCategories DeviceCategory => DeviceTypeCategories.EnvironmentSensor;
 
         public EnvironmentTelemetryRepository(IDbContextFactory<HomewatchDBContext> dbContextFactory, IMapper mapper)
         {
             _dbContextFactory = dbContextFactory;
             _mapper = mapper;
+        }
+
+        public async Task<Dictionary<Guid, DateTime>> GetLatestTelemetryTimesAsync()
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+            return await db.Devices
+                .AsNoTracking()
+                .Where(x => x.DeviceType.DeviceCategory == DeviceCategory)
+                .Select(x => new
+                {
+                    x.Id,
+                    LatestTelemetryTime = db.EnvironmentTelemetry.Where(t => t.DeviceId == x.Id).Max(t => (DateTime?)t.LoggedTimeUTC)
+                })
+                .Where(x => x.LatestTelemetryTime != null)
+                .ToDictionaryAsync(x => x.Id, x => x.LatestTelemetryTime!.Value);
+        }
+
+        public async Task<int> DeleteTelemetryOlderThanAsync(Guid deviceId, DateTime cutoffUtc)
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+            var deletedCount = 0;
+            int batchCount;
+
+            do
+            {
+                batchCount = await db.EnvironmentTelemetry
+                    .Where(x => x.DeviceId == deviceId && x.LoggedTimeUTC < cutoffUtc)
+                    .OrderBy(x => x.LoggedTimeUTC)
+                    .Take(_deletionBatchSize)
+                    .ExecuteDeleteAsync();
+
+                deletedCount += batchCount;
+            }
+            while (batchCount == _deletionBatchSize);
+
+            return deletedCount;
         }
 
         public async Task<bool> SaveTelemetryAsync(EnvironmentSensorPayloadDto payload)

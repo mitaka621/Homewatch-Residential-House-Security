@@ -15,6 +15,7 @@ rem publish output is replaced on every boot, so persistent state stays in the p
 set "ServerStorage__RootPath=%PROJECT_DIR%"
 set "ServerIdentity__PrivateKeyPath=%PROJECT_DIR%\data\server-identity.pem"
 set "DeviceTypeIconsConfig__IconsFolder=%PROJECT_DIR%\device-type-icons"
+set "DeviceTypeVideosConfig__VideosFolder=%PROJECT_DIR%\device-type-videos"
 
 if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
 

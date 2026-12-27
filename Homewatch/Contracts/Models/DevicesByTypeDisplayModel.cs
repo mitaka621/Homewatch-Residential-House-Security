@@ -9,5 +9,7 @@
         public Dictionary<DeviceTypeDisplayModel, List<WaterLeakDisplayModel>> WaterLeakDetectors { get; set; } = new Dictionary<DeviceTypeDisplayModel, List<WaterLeakDisplayModel>>();
 
         public Dictionary<DeviceTypeDisplayModel, List<EnvironmentSensorDisplayModel>> EnvironmentSensors { get; set; } = new Dictionary<DeviceTypeDisplayModel, List<EnvironmentSensorDisplayModel>>();
+
+        public Dictionary<DeviceTypeDisplayModel, List<DeviceDisplayModel>> VentFans { get; set; } = new Dictionary<DeviceTypeDisplayModel, List<DeviceDisplayModel>>();
     }
 }

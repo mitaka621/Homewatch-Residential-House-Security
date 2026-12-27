@@ -14,6 +14,10 @@ namespace Homewatch.Contracts.Dtos.DeviceTypeDtos
 
         public required DateTime IconUpdatedAt { get; set; }
 
+        public DeviceTypeAttributes Attributes { get; set; }
+
+        public string? MainBoard { get; set; }
+
         public DeviceTypeCategories DeviceCategory { get; set; }
     }
 }

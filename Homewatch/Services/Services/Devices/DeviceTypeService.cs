@@ -57,20 +57,25 @@ namespace Homewatch.Core.Services.Devices
                 throw new InvalidOperationException($"A device type named '{model.Name}' already exists.");
             }
 
-            var iconName = model.IconFile == null ? _defaultIconName : await _deviceTypeIconStorageService.SaveAsync(model.IconFile, ct);
-
-            var dto = new CreateDeviceTypeDto
-            {
-                Name = model.Name,
-                IconName = iconName,
-                IconUpdatedAt = DateTime.UtcNow,
-                DeviceCategory = model.DeviceCategory,
-                Description = model.Description,
-            };
+            var iconName = _defaultIconName;
 
             try
             {
-                return await _deviceTypeRepository.CreateTypeAsync(dto);
+                if (model.IconFile != null)
+                {
+                    iconName = await _deviceTypeIconStorageService.SaveAsync(model.IconFile, ct);
+                }
+
+                return await _deviceTypeRepository.CreateTypeAsync(new CreateDeviceTypeDto
+                {
+                    Name = model.Name,
+                    IconName = iconName,
+                    IconUpdatedAt = DateTime.UtcNow,
+                    Attributes = model.Attributes,
+                    MainBoard = NormalizeMainBoard(model.MainBoard),
+                    DeviceCategory = model.DeviceCategory,
+                    Description = model.Description,
+                });
             }
             catch
             {
@@ -102,52 +107,42 @@ namespace Homewatch.Core.Services.Devices
                 throw new InvalidOperationException("The category cannot be changed while devices are using this device type.");
             }
 
-            var isIconReplaced = model.IconFile != null;
-            var iconName = isIconReplaced ? await _deviceTypeIconStorageService.SaveAsync(model.IconFile!, ct) : existing.IconName;
-
-            var dto = new UpdateDeviceTypeDto
-            {
-                Id = deviceTypeId,
-                Name = model.Name,
-                IconName = iconName,
-                IconUpdatedAt = isIconReplaced ? DateTime.UtcNow : existing.IconUpdatedAt,
-                DeviceCategory = model.DeviceCategory,
-                Description = model.Description,
-            };
-
-            bool updated;
+            string? newIconName = null;
+            var updated = false;
 
             try
             {
-                updated = await _deviceTypeRepository.UpdateTypeAsync(dto);
-            }
-            catch
-            {
-                if (isIconReplaced)
+                if (model.IconFile != null)
                 {
-                    await _deviceTypeIconStorageService.DeleteAsync(iconName);
+                    newIconName = await _deviceTypeIconStorageService.SaveAsync(model.IconFile, ct);
                 }
 
-                throw;
+                updated = await _deviceTypeRepository.UpdateTypeAsync(new UpdateDeviceTypeDto
+                {
+                    Id = deviceTypeId,
+                    Name = model.Name,
+                    IconName = newIconName ?? existing.IconName,
+                    IconUpdatedAt = newIconName == null ? existing.IconUpdatedAt : DateTime.UtcNow,
+                    Attributes = model.Attributes,
+                    MainBoard = NormalizeMainBoard(model.MainBoard),
+                    DeviceCategory = model.DeviceCategory,
+                    Description = model.Description,
+                });
             }
-
-            if (!isIconReplaced)
+            finally
             {
-                return updated;
+                if (!updated)
+                {
+                    await _deviceTypeIconStorageService.DeleteAsync(newIconName);
+                }
             }
 
-            if (!updated)
-            {
-                await _deviceTypeIconStorageService.DeleteAsync(iconName);
-                return false;
-            }
-
-            if (string.Compare(existing.IconName, _defaultIconName, true) != 0)
+            if (updated && newIconName != null)
             {
                 await _deviceTypeIconStorageService.DeleteAsync(existing.IconName);
             }
 
-            return true;
+            return updated;
         }
 
         public async Task<bool> DeleteDeviceTypeAsync(Guid deviceTypeId)
@@ -159,7 +154,7 @@ namespace Homewatch.Core.Services.Devices
             }
 
             var deleted = await _deviceTypeRepository.DeleteTypeAsync(deviceTypeId);
-            if (deleted && string.Compare(dto.IconName, _defaultIconName, true) != 0)
+            if (deleted)
             {
                 await _deviceTypeIconStorageService.DeleteAsync(dto.IconName);
             }
@@ -191,6 +186,16 @@ namespace Homewatch.Core.Services.Devices
         public Task<Dictionary<DeviceTypeCategories, int>> GetDeviceTypeCountsByCategoryAsync()
         {
             return _deviceTypeRepository.GetTypeCountsByCategoryAsync();
+        }
+
+        public Task<List<string>> GetMainBoardsAsync()
+        {
+            return _deviceTypeRepository.GetMainBoardsAsync();
+        }
+
+        private string? NormalizeMainBoard(string? mainBoard)
+        {
+            return string.IsNullOrWhiteSpace(mainBoard) ? null : mainBoard.Trim();
         }
     }
 }

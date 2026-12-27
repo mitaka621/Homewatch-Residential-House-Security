@@ -20,5 +20,7 @@ namespace Homewatch.Contracts.Abstractions.Services
         Task<DeviceTypePageModel> GetDeviceTypesPageAsync(DeviceTypeCategories? category, string? name, int startIndex, int count, CancellationToken cancellationToken);
 
         Task<Dictionary<DeviceTypeCategories, int>> GetDeviceTypeCountsByCategoryAsync();
+
+        Task<List<string>> GetMainBoardsAsync();
     }
 }

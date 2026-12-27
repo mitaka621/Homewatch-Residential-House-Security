@@ -1,41 +1,47 @@
 ﻿@inject IDeviceTypeService _deviceTypeService
 @inject IDeviceTypeIconStorageService _deviceTypeIconStorageService
+@inject IDeviceCategorySettingsService _deviceCategorySettingsService
 
 <MudStack Spacing="3" Style="flex: 1 1 auto; min-height: 0;">
-    <MudStack Row="true" Spacing="6" Justify="Justify.Center">
-        <MudText Class="mt-1" Typo="Typo.h4">Select the Device Type</MudText>
-        <MudSpacer />
-        <MudSpacer />
-        <MudSpacer />
-        <MudTextField T="string"
-                      Value="_searchPhrase"
-                      ValueChanged="OnSearchPhraseChanged"
-                      Label="@GetSearchLabel()"
-                      Variant="Variant.Filled"
-                      Clearable="true"
-                      Adornment="Adornment.End"
-                      AdornmentIcon="@Icons.Material.Filled.Search"
-                      AdornmentColor="Color.Primary"
-                      Immediate="true"
-                      DebounceInterval="200" />
-    </MudStack>
-    <MudPaper Class="pa-4"
-              Outlined="true">
-        <MudStack Row="true" AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Filled.Info" Color="Color.Info" />
-            <MudText>
-                If you are not seeing the device type that you want to add,
-                you can create a new device configuration from the settings.
-            </MudText>
-            <MudSpacer />
-            <MudButton Variant="Variant.Filled"
-                       StartIcon="@Icons.Material.Filled.Settings"
-                       Color="Color.Secondary"
-                       Href="@AppRoutes.DeviceTypesSettings">
-                Go To Settings
-            </MudButton>
-        </MudStack>
-    </MudPaper>
+    <div class="device-type-header">
+        <MudText Typo="Typo.h4">Select the Device Type</MudText>
+        <button type="button" class="device-type-help" aria-label="Help">
+            <MudIcon Icon="@Icons.Material.Filled.HelpOutline" Color="Color.Info" />
+        </button>
+        <div class="device-type-info">
+            <MudPaper Class="pa-4"
+                      Outlined="true">
+                <MudStack Row="true" AlignItems="AlignItems.Center">
+                    <MudIcon Icon="@Icons.Material.Filled.Info" Color="Color.Info" />
+                    <MudText>
+                        If you are not seeing the device type that you want to add,
+                        you can create a new device configuration from the settings.
+                    </MudText>
+                    <MudSpacer />
+                    <MudButton Variant="Variant.Filled"
+                               StartIcon="@Icons.Material.Filled.Settings"
+                               Color="Color.Secondary"
+                               Class="flex-shrink-0"
+                               Href="@AppRoutes.DeviceTypesSettings">
+                        Go To Settings
+                    </MudButton>
+                </MudStack>
+            </MudPaper>
+        </div>
+        <div class="device-type-search">
+            <MudTextField T="string"
+                          Value="_searchPhrase"
+                          ValueChanged="OnSearchPhraseChanged"
+                          Label="@GetSearchLabel()"
+                          Variant="Variant.Filled"
+                          Clearable="true"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          AdornmentColor="Color.Primary"
+                          Immediate="true"
+                          DebounceInterval="200" />
+        </div>
+    </div>
 
     @if (IsShowingCategories())
     {
@@ -46,9 +52,12 @@
                     <MudButton Variant="Variant.Outlined"
                                Color="@DeviceCategoryAppearance.GetColor(category)"
                                Class="device-category-button"
+                               data-hover-video="true"
                                OnClick="() => SelectCategory(category)">
                         <MudStack AlignItems="AlignItems.Center" Spacing="1">
-                            <MudIcon Icon="@DeviceCategoryAppearance.GetIcon(category)" Class="device-category-icon" />
+                            <div class="device-category-preview">
+                                <DeviceCategoryPicture Category="category" Settings="_settingsByCategory.GetValueOrDefault(category)" />
+                            </div>
                             <MudText Typo="Typo.h6">@MiscUtilities.GetDisplayNameAttributeValue(category)</MudText>
                             <MudText Typo="Typo.caption">@GetDeviceTypeCountText(GetDeviceTypeCount(category))</MudText>
                         </MudStack>
@@ -150,6 +159,7 @@
     protected override async Task OnInitializedAsync()
     {
         _deviceTypeCountsByCategory = await _deviceTypeService.GetDeviceTypeCountsByCategoryAsync();
+        _settingsByCategory = (await _deviceCategorySettingsService.GetAllAsync()).ToDictionary(x => x.DeviceCategory);
 
         if (model.DeviceTypeId != default)
         {
@@ -160,6 +170,8 @@
     private Virtualize<DeviceTypeDisplayModel>? _virtualize;
 
     private Dictionary<DeviceTypeCategories, int> _deviceTypeCountsByCategory = new();
+
+    private Dictionary<DeviceTypeCategories, DeviceCategorySettingsModel> _settingsByCategory = new();
 
     private int? _filteredDeviceTypeCount;
 

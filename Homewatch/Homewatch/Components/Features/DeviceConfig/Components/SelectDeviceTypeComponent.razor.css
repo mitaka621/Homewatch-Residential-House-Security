@@ -1,25 +1,80 @@
-﻿.device-type-picker-scroll {
+﻿.device-type-header {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto auto 1fr minmax(200px, 384px);
+    align-items: center;
+    gap: 12px 8px;
+}
+
+.device-type-search {
+    grid-column: 4;
+    grid-row: 1;
+}
+
+.device-type-info {
+    grid-column: 1 / -1;
+    grid-row: 2;
+}
+
+.device-type-help {
+    display: none;
+    padding: 4px;
+    border-radius: 50%;
+    cursor: help;
+}
+
+@media (max-height: 672px) {
+    .device-type-help {
+        display: inline-flex;
+    }
+
+    .device-type-info {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        z-index: 1;
+        visibility: hidden;
+        opacity: 0;
+        transition: opacity 150ms ease, visibility 150ms ease;
+    }
+
+    .device-type-help:hover + .device-type-info,
+    .device-type-help:focus + .device-type-info,
+    .device-type-info:hover,
+    .device-type-info:focus-within {
+        visibility: visible;
+        opacity: 1;
+    }
+}
+
+.device-type-picker-scroll {
     flex: 1 1 60vh;
     min-height: 0;
     overflow-y: auto;
     padding-right: 4px;
+    container-type: size;
 }
 
 .device-category-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
     gap: 16px;
+    --card-height: clamp(180px, 100cqh, 278px);
+    --picture-size: calc(var(--card-height) - 72px);
 }
 
 .device-category-grid ::deep .device-category-button {
-    height: 180px;
+    height: var(--card-height);
+    padding: 0;
     border-width: 2px;
     border-radius: 12px;
     text-transform: none;
 }
 
-.device-category-grid ::deep .device-category-icon {
-    font-size: 4rem;
+.device-category-preview {
+    width: var(--picture-size);
+    height: var(--picture-size);
 }
 
 .device-type-picker-scroll ::deep .device-type-row {

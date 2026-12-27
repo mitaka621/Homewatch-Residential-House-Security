@@ -138,6 +138,22 @@ namespace Homewatch.Infrastructure.Repositories
             return result != 0;
         }
 
+        public async Task<List<DeviceResponseStateDto>> GetPairedDeviceResponseStatesAsync(DeviceTypeCategories category)
+        {
+            await using var db = await DbContextFactory.CreateDbContextAsync();
+
+            return await db.Devices
+                .AsNoTracking()
+                .Where(x => x.PairStatus == DevicePairStatus.Paired && x.DeviceType.DeviceCategory == category)
+                .Select(x => new DeviceResponseStateDto
+                {
+                    Id = x.Id,
+                    Name = x.Name,
+                    LastChangedAt = x.UpdatedAt ?? x.CreatedAt
+                })
+                .ToListAsync();
+        }
+
         public async Task<bool> UpdateDeviceIpAsync(Guid deviceId, string newIpv4, IUnitOfWork? uow = null)
         {
             if (uow != null)

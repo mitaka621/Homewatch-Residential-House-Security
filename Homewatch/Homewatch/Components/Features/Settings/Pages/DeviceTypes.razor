@@ -1,6 +1,7 @@
 @attribute [Route(AppRoutes.DeviceTypesSettings)]
 @rendermode InteractiveServer
 
+@using Homewatch.Components.Features.Settings.Components
 @using Homewatch.Components.Features.Settings.Dialogs
 @using Homewatch.Contracts.Constants
 @using Microsoft.AspNetCore.Authorization
@@ -8,14 +9,15 @@
 @attribute [Authorize(Roles = Roles.Admin)]
 
 @inject IDeviceTypeService _deviceTypeService
-@inject IDeviceTypeIconStorageService _deviceTypeIconStorageService
+@inject IDeviceCategorySettingsService _deviceCategorySettingsService
 @inject IDialogService _dialogService
 @inject ISnackbar _snackbar
 @inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@inject IJSRuntime _jsRuntime
 
 <PageTitle>Device Types - Homewatch</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-4">
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
     <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
         <MudText Typo="Typo.h4" Color="Color.Primary">
             <MudIcon Icon="@Icons.Material.Filled.Devices" Class="mr-2" />
@@ -24,100 +26,54 @@
         <MudButton Variant="Variant.Outlined"
                    Color="Color.Primary"
                    StartIcon="@Icons.Material.Filled.Add"
-                   OnClick="ShowAddDialogAsync">
+                   OnClick="() => ShowAddDialogAsync()">
             <MudText>Add Device Type</MudText>
         </MudButton>
     </MudStack>
 
     <PageLoader IsLoading="_isLoading" Message="Loading device types...">
-        @if (_deviceTypes.Count == 0)
-        {
-            <MudPaper Elevation="2" Class="pa-8 text-center">
-                <MudIcon Icon="@Icons.Material.Outlined.DevicesOther"
-                         Size="Size.Large"
-                         Color="Color.Secondary"
-                         Class="mb-4" />
-                <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mb-2">No Device Types Yet</MudText>
-                <MudText Typo="Typo.body1" Color="Color.Secondary">
-                    Use the button above to add your first device type.
-                </MudText>
-            </MudPaper>
-        }
-        else
-        {
-            <div class="device-types-scroll-area">
-            <Virtualize Items="_deviceTypeRows"
-                        Context="row"
-                        ItemSize="_rowHeightPx"
-                        OverscanCount="2">
-                <ItemContent>
-                    <MudGrid Class="mb-2" Spacing="3">
-                        @foreach (var deviceType in row)
-                        {
-                            <MudItem xs="12" sm="6" md="4" lg="3" @key="deviceType.Id">
-                                <MudCard Elevation="6" Class="device-type-card" style="position:relative">
-                                    <MudCardMedia Image="@deviceType.GetIconUrl(_deviceTypeIconStorageService)"
-                                                  Height="300"
-                                                  Style="background-color: var(--mud-palette-surface); background-size: contain;" />
+        <div class="device-category-sections">
+            @foreach (var settings in _categorySettings)
+            {
+                var deviceTypes = _deviceTypes.Where(x => x.DeviceCategory == settings.DeviceCategory).OrderBy(x => x.Name).ToList();
 
-                                    <MudCardContent>
-                                        <MudText Typo="Typo.h6" Class="mb-1">@deviceType.Name</MudText>
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1">@deviceType.Description</MudText>
-                                        <DeviceCategoryChip Category="@deviceType.DeviceCategory"
-                                                            Style="position: absolute;top: 10px;left: 10px;" />
-                                    </MudCardContent>
-
-                                    <MudCardActions Class="d-flex justify-end">
-                                        <MudIconButton Icon="@Icons.Material.Filled.Edit"
-                                                       Color="Color.Default"
-                                                       Size="Size.Small"
-                                                       OnClick="() => EditDeviceTypeAsync(deviceType)" />
-                                        <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                                       Color="Color.Error"
-                                                       Size="Size.Small"
-                                                       OnClick="() => ShowDeleteDialogAsync(deviceType)" />
-                                    </MudCardActions>
-                                </MudCard>
-                            </MudItem>
-                        }
-                    </MudGrid>
-                </ItemContent>
-                <Placeholder>
-                    <MudGrid Class="mb-2" Spacing="3">
-                        @for (var i = 0; i < _rowChunkSize; i++)
+                <section @key="settings.DeviceCategory" class="device-category-section" data-active-video="true">
+                    <div class="device-category-column" data-active-video-panel="true">
+                        <DeviceCategorySettingsPanel Settings="settings"
+                                                     DeviceTypeCount="deviceTypes.Count"
+                                                     OnPreviewVideoChanged="LoadCategorySettingsAsync" />
+                    </div>
+                    <div class="device-types-grid">
+                        @foreach (var deviceType in deviceTypes)
                         {
-                            <MudItem xs="12" sm="6" md="4" lg="3">
-                                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="@($"{_rowHeightPx - 24}px")" />
-                            </MudItem>
+                            <DeviceTypeCard @key="deviceType.Id"
+                                            DeviceType="deviceType"
+                                            OnEdit="() => EditDeviceTypeAsync(deviceType)"
+                                            OnDelete="() => ShowDeleteDialogAsync(deviceType)" />
                         }
-                    </MudGrid>
-                </Placeholder>
-            </Virtualize>
+                        <button type="button" class="add-device-type" @onclick="() => ShowAddDialogAsync(settings.DeviceCategory)">
+                            <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Large" />
+                            <MudText Typo="Typo.body1">Add device type</MudText>
+                        </button>
+                    </div>
+                </section>
+            }
         </div>
-        }
     </PageLoader>
 </MudContainer>
 
 @code {
-    private const int _rowChunkSize = 4;
-    private const float _rowHeightPx = 320f;
-
     private bool _isLoading = true;
+    private bool _isPreviewVideoUpdatePending;
     private List<DeviceTypeDisplayModel> _deviceTypes = new();
-    private List<List<DeviceTypeDisplayModel>> _deviceTypeRows = new();
+    private List<DeviceCategorySettingsModel> _categorySettings = new();
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadDeviceTypesAsync();
-    }
-
-    private async Task LoadDeviceTypesAsync()
-    {
-        _isLoading = true;
         try
         {
-            _deviceTypes = await _deviceTypeService.GetAllDeviceTypesAsync();
-            RebuildRows();
+            await LoadCategorySettingsAsync();
+            await LoadDeviceTypesAsync();
         }
         finally
         {
@@ -125,16 +81,37 @@
         }
     }
 
-    private void RebuildRows()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _deviceTypeRows = _deviceTypes
-            .Chunk(_rowChunkSize)
-            .Select(chunk => chunk.ToList())
-            .ToList();
+        if (!_isPreviewVideoUpdatePending || _isLoading)
+        {
+            return;
+        }
+
+        _isPreviewVideoUpdatePending = false;
+
+        await _jsRuntime.InvokeVoidAsync("previewVideo.playActiveSection");
     }
 
-    private async Task ShowAddDialogAsync()
+    private async Task LoadCategorySettingsAsync()
     {
+        _categorySettings = await _deviceCategorySettingsService.GetAllAsync();
+        _isPreviewVideoUpdatePending = true;
+    }
+
+    private async Task LoadDeviceTypesAsync()
+    {
+        _deviceTypes = await _deviceTypeService.GetAllDeviceTypesAsync();
+        _isPreviewVideoUpdatePending = true;
+    }
+
+    private async Task ShowAddDialogAsync(DeviceTypeCategories? category = null)
+    {
+        var parameters = new DialogParameters<AddDeviceTypeDialog>
+        {
+            { x => x.Category, category }
+        };
+
         var options = new DialogOptions
         {
             CloseOnEscapeKey = true,
@@ -142,7 +119,7 @@
             FullWidth = true,
         };
 
-        var dialog = await _dialogService.ShowAsync<AddDeviceTypeDialog>("Add Device Type", options);
+        var dialog = await _dialogService.ShowAsync<AddDeviceTypeDialog>("Add Device Type", parameters, options);
         var result = await dialog.Result;
 
         if (result is not null && !result.Canceled && result.Data is true)
@@ -182,7 +159,6 @@
             if (deleted)
             {
                 _deviceTypes.RemoveAll(x => x.Id == deviceType.Id);
-                RebuildRows();
                 _snackbar.Add($"Device type '{deviceType.Name}' deleted.", Severity.Success);
                 StateHasChanged();
             }

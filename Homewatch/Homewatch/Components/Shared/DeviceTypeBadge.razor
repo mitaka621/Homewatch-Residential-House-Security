@@ -1,0 +1,24 @@
+<MudTooltip Arrow="true" Placement="Placement.Right">
+    <TooltipContent>
+        <div class="device-type-badge-tooltip">
+            <strong>@Title</strong>
+            <span>@Description</span>
+        </div>
+    </TooltipContent>
+    <ChildContent>
+        <span class="device-type-badge" tabindex="0" role="img" aria-label="@($"{Title}: {Description}")">
+            <MudIcon Icon="@Icon" />
+        </span>
+    </ChildContent>
+</MudTooltip>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Icon { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = string.Empty;
+}

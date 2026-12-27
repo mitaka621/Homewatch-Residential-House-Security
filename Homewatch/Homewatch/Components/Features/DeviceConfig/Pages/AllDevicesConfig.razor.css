@@ -28,57 +28,6 @@
     align-self: flex-start;
 }
 
-.device-type-info {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding-top: 4px;
-}
-
-.device-type-header {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    min-width: 0;
-}
-
-.device-type-icon-frame {
-    flex: 0 0 auto;
-    width: clamp(52px, 3.2vw, 64px);
-    height: clamp(52px, 3.2vw, 64px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 14px;
-    background: rgba(119, 107, 231, 0.12);
-    border: 1px solid rgba(119, 107, 231, 0.25);
-}
-
-.device-type-icon {
-    width: 72%;
-    height: 72%;
-    object-fit: contain;
-}
-
-.device-type-heading {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    min-width: 0;
-}
-
-.device-type-info ::deep .device-type-name {
-    font-size: clamp(1.05rem, 0.9rem + 0.35vw, 1.35rem);
-    font-weight: 600;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-}
-
-.device-type-info ::deep .device-type-description {
-    line-height: 1.5;
-}
-
 .device-cards-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));

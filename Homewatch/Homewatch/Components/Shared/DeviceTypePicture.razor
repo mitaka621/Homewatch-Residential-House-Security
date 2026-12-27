@@ -1,0 +1,33 @@
+<div class="device-type-picture">
+    <img class="device-type-picture-icon" src="@IconUrl" alt="@Name" />
+    @if (Attributes != DeviceTypeAttributes.None || !string.IsNullOrWhiteSpace(MainBoard))
+    {
+        <div class="device-type-badges">
+            @if (!string.IsNullOrWhiteSpace(MainBoard))
+            {
+                <DeviceTypeBadge Icon="@DeviceTypeAttributeAppearance.MainBoardIcon" Title="Main board" Description="@MainBoard" />
+            }
+            @foreach (var attribute in DeviceTypeAttributeAppearance.All.Where(attribute => Attributes.HasFlag(attribute)))
+            {
+                <DeviceTypeBadge @key="attribute"
+                                 Icon="@DeviceTypeAttributeAppearance.GetIcon(attribute)"
+                                 Title="@MiscUtilities.GetDisplayNameAttributeValue(attribute)"
+                                 Description="@MiscUtilities.GetDisplayDescriptionAttributeValue(attribute)" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string? IconUrl { get; set; }
+
+    [Parameter]
+    public string? Name { get; set; }
+
+    [Parameter]
+    public DeviceTypeAttributes Attributes { get; set; }
+
+    [Parameter]
+    public string? MainBoard { get; set; }
+}

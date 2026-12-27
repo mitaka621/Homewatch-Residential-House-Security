@@ -28,6 +28,7 @@ namespace Homewatch.Core.Services.Devices
         private readonly IWaterLeakDetectorRepository _waterLeakDetectorRepository;
         private readonly IEnvironmentSensorConfigurationRepository _environmentSensorConfigurationRepository;
         private readonly IEnvironmentSensorRepository _environmentSensorRepository;
+        private readonly IVentFanRepository _ventFanRepository;
         private readonly IAlarmService _alarmService;
 
         public DeviceService(
@@ -48,6 +49,7 @@ namespace Homewatch.Core.Services.Devices
             IWaterLeakDetectorRepository waterLeakDetectorRepository,
             IEnvironmentSensorConfigurationRepository environmentSensorConfigurationRepository,
             IEnvironmentSensorRepository environmentSensorRepository,
+            IVentFanRepository ventFanRepository,
             IAlarmService alarmService)
         {
             _deviceRepository = deviceRepository;
@@ -65,6 +67,7 @@ namespace Homewatch.Core.Services.Devices
             _waterLeakDetectorRepository = waterLeakDetectorRepository;
             _environmentSensorConfigurationRepository = environmentSensorConfigurationRepository;
             _environmentSensorRepository = environmentSensorRepository;
+            _ventFanRepository = ventFanRepository;
             _alarmService = alarmService;
         }
 
@@ -184,6 +187,12 @@ namespace Homewatch.Core.Services.Devices
                                 PairStatus = x.PairStatus,
                                 UpdatedAt = x.UpdatedAt
                             }).ToList());
+                        break;
+                    case DeviceTypeCategories.VentFan:
+                        var ventFans = await _ventFanRepository.GetAllVentFansWithTypeAsync(filterModel);
+
+                        result.VentFans = ventFans.GroupBy(x => x.DeviceType)
+                            .ToDictionary(g => _mapper.Map<DeviceTypeDisplayModel>(g.Key!), g => g.Select(x => _mapper.Map<DeviceDisplayModel>(x)).ToList());
                         break;
                     default:
                         throw new NotImplementedException($"Device category {category} is not implemented in GetAllDevicesByTypeAsync.");

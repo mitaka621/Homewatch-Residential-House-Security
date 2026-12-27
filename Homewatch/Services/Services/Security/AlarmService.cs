@@ -49,13 +49,13 @@ namespace Homewatch.Core.Services.Security
             }
         }
 
-        public void Trigger(Guid deviceId)
+        public bool Trigger(Guid deviceId, AlarmTriggerSource source = AlarmTriggerSource.Device, string description = "")
         {
             lock (_alarmLock)
             {
                 if (!_devicesRaisedTheAlarm.Add(deviceId))
                 {
-                    return;
+                    return false;
                 }
 
                 if (_devicesRaisedTheAlarm.Count == 1)
@@ -66,7 +66,9 @@ namespace Homewatch.Core.Services.Security
 
             NotifyHandlers(NewDeviceRaisedTheAlarm, deviceId);
 
-            _ = PushNotificationForNewAlarmTriggerAsync(deviceId);
+            _ = PushNotificationForNewAlarmTriggerAsync(deviceId, source, description);
+
+            return true;
         }
 
         public void ResetAll()
@@ -139,14 +141,16 @@ namespace Homewatch.Core.Services.Security
             }
         }
 
-        private async Task PushNotificationForNewAlarmTriggerAsync(Guid deviceId)
+        private async Task PushNotificationForNewAlarmTriggerAsync(Guid deviceId, AlarmTriggerSource source, string description)
         {
             var deviceName = await _deviceRepository.GetDeviceNameAsync(deviceId);
 
             await _notificationService.PushNotificationToAllUsersAsync(new CreateNotificationDto()
             {
-                Name = $"Alarm triggered by - {deviceName}",
-                Description = "",
+                Name = source == AlarmTriggerSource.ResponseWatchdog
+                    ? $"Alarm triggered by the device response watchdog - {deviceName}"
+                    : $"Alarm triggered by - {deviceName}",
+                Description = description,
                 Icon = @Icons.Material.Filled.NotificationsActive,
                 IconColor = Color.Error,
                 IsUnique = false,

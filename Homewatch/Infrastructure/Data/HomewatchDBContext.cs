@@ -1,4 +1,5 @@
 using Homewatch.Infrastructure.Data.Entities;
+using Homewatch.Infrastructure.Data.Seeders;
 using Microsoft.EntityFrameworkCore;
 
 namespace Homewatch.Infrastructure.Data
@@ -12,6 +13,8 @@ namespace Homewatch.Infrastructure.Data
         public DbSet<VideoChunk> VideoChunks { get; set; }
 
         public DbSet<DeviceType> DeviceTypes { get; set; }
+
+        public DbSet<DeviceCategorySettings> DeviceCategorySettings { get; set; }
 
         public DbSet<PreprovisionAttempt> PreprovisionAttempts { get; set; }
 
@@ -92,6 +95,8 @@ namespace Homewatch.Infrastructure.Data
                     Id = Guid.Parse("60ed5d3e-f4d6-456b-8748-47f9bf9c7c53"),
                     Name = "InfoDashboard"
                 });
+
+            DeviceTypeSeeder.Seed(modelBuilder);
 
             base.OnModelCreating(modelBuilder);
         }

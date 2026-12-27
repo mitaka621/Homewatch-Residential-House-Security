@@ -1,0 +1,46 @@
+@inject IDeviceTypeIconStorageService _deviceTypeIconStorageService
+
+<MudCard Elevation="6" Class="device-type-card">
+    <MudCardContent>
+        <DeviceTypePicture IconUrl="@DeviceType.GetIconUrl(_deviceTypeIconStorageService)"
+                           Name="@DeviceType.Name"
+                           Attributes="DeviceType.Attributes"
+                           MainBoard="@DeviceType.MainBoard" />
+        <MudText Typo="Typo.h6" Class="device-type-name mt-3">@DeviceType.Name</MudText>
+        @if (string.IsNullOrWhiteSpace(DeviceType.Description))
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-disabled">No description provided.</MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@DeviceType.Description</MudText>
+        }
+    </MudCardContent>
+    <MudCardActions Class="d-flex justify-end">
+        <MudButton StartIcon="@Icons.Material.Filled.Edit"
+                   Color="Color.Secondary"
+                   Size="Size.Small"
+                   Variant="Variant.Text"
+                   OnClick="OnEdit">
+            Edit
+        </MudButton>
+        <MudButton StartIcon="@Icons.Material.Filled.Delete"
+                   Color="Color.Error"
+                   Size="Size.Small"
+                   Variant="Variant.Text"
+                   OnClick="OnDelete">
+            Delete
+        </MudButton>
+    </MudCardActions>
+</MudCard>
+
+@code {
+    [Parameter, EditorRequired]
+    public DeviceTypeDisplayModel DeviceType { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnEdit { get; set; }
+
+    [Parameter]
+    public EventCallback OnDelete { get; set; }
+}

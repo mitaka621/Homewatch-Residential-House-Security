@@ -42,6 +42,10 @@ namespace Homewatch.MapperConfiguration
 
             RegisterTwoWayMap<DeviceTypeDto, DeviceTypeDisplayModel>(config);
 
+            RegisterTwoWayMap<DeviceCategorySettings, DeviceCategorySettingsDto>(config);
+
+            RegisterTwoWayMap<DeviceCategorySettingsDto, DeviceCategorySettingsModel>(config);
+
             RegisterTwoWayMap<CreatePreprovisionAttemptDto, PreprovisionAttempt>(config);
 
             RegisterTwoWayMap<PreprovisionAttemptDto, PreprovisionAttempt>(config);

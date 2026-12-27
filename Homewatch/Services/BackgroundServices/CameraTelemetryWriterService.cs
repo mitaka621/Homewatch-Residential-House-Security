@@ -10,7 +10,7 @@ namespace Homewatch.Core.BackgroundServices
 {
     public class CameraTelemetryWriterService : BackgroundService
     {
-        private const int _flushIntervalInSeconds = 60;
+        private const int _flushIntervalInSeconds = 10;
 
         private readonly IDbContextFactory<HomewatchDBContext> _dbContextFactory;
         private readonly CameraTelemetryQueue _queue;

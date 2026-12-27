@@ -52,6 +52,12 @@ namespace Homewatch.Extensions
             services.AddSingleton<IVideoChunkRepository, VideoChunkRepository>();
             services.AddSingleton<IDeviceTypeService, DeviceTypeService>();
             services.AddSingleton<IDeviceTypeRepository, DeviceTypeRepository>();
+            services.AddSingleton<IDeviceCategorySettingsService, DeviceCategorySettingsService>();
+            services.AddSingleton<IDeviceCategorySettingsRepository, DeviceCategorySettingsRepository>();
+            services.AddSingleton<IDeviceTelemetryRepository, CameraTelemetryRepository>();
+            services.AddSingleton<IDeviceTelemetryRepository, SmokeAlarmTelemetryRepository>();
+            services.AddSingleton<IDeviceTelemetryRepository, WaterLeakTelemetryRepository>();
+            services.AddSingleton<IDeviceTelemetryRepository, EnvironmentTelemetryRepository>();
             services.AddSingleton<IDevicePreProvisionService, DevicePreProvisionService>();
             services.AddSingleton<IDeviceService, DeviceService>();
             services.AddSingleton<IDeviceRepository, DeviceRepository>();
@@ -65,6 +71,7 @@ namespace Homewatch.Extensions
             services.AddSingleton<IUserRoleRepository, UserRoleRepository>();
             services.AddSingleton<IUnitOfWorkFactory, UnitOfWorkFactory>();
             services.AddSingleton<IDeviceTypeIconStorageService, DeviceTypeIconStorageService>();
+            services.AddSingleton<IDeviceTypeVideoStorageService, DeviceTypeVideoStorageService>();
             services.AddSingleton<IDeviceAuthenticatorService, DeviceAuthenticatorService>();
             services.AddSingleton<ICameraFramesManagerService, CameraFramesManagerService>();
             services.AddSingleton<IActiveCameraConnections, ActiveCameraConnections>();
@@ -95,6 +102,7 @@ namespace Homewatch.Extensions
             services.AddSingleton<IEnvironmentTelemetryRepository, EnvironmentTelemetryRepository>();
             services.AddSingleton<IEnvironmentSensorConfigurationService, EnvironmentSensorConfigurationService>();
             services.AddSingleton<IEnvironmentSensorRepository, EnvironmentSensorRepository>();
+            services.AddSingleton<IVentFanRepository, VentFanRepository>();
             services.AddSingleton<IEnvironmentAlertEvaluator, EnvironmentAlertEvaluator>();
             services.AddSingleton<ISecureHandshake, SecureHandshake>();
             services.AddSingleton<IRemoteStorageTargetRepository, RemoteStorageTargetRepository>();
@@ -142,6 +150,7 @@ namespace Homewatch.Extensions
 
             services.AddHostedService<BackgroundCleanupService>();
             services.AddHostedService<CameraTelemetryWriterService>();
+            services.AddHostedService<DeviceResponseWatchdogService>();
 
             services.AddSingleton<RemoteStorageReplicationService>();
             services.AddSingleton<IChunkReplicationQueue>(sp => sp.GetRequiredService<RemoteStorageReplicationService>());

@@ -9,51 +9,52 @@
 <MudDialog ContentStyle="@GetContentStyle()">
     <DialogContent>
         <MudText Align="Align.Center" Typo="Typo.h4">Add Device</MudText>
-        <MudTimeline 
-            TimelineOrientation="TimelineOrientation.Horizontal" 
-            TimelinePosition="TimelinePosition.Top"
-            Class="mb-13">
-            <MudTimelineItem Color="GetActiveColor(0)" Variant="Variant.Outlined" Size="Size.Medium">
-                <ItemContent>
-                    <MudAlert Severity="GetActiveSeverity(0)">Select the device type</MudAlert>
-                </ItemContent>
-                <ItemDot>
-                    <MudText>1</MudText>
-                </ItemDot>
-            </MudTimelineItem>
-            <MudTimelineItem Color="GetActiveColor(1)" Variant="Variant.Outlined" Size="Size.Medium">
-                <ItemContent>
-                    <MudAlert Severity="GetActiveSeverity(1)">Select your server's network adapter</MudAlert>
-                </ItemContent>
-                <ItemDot>
-                    <MudText>2</MudText>
-                </ItemDot>
-            </MudTimelineItem>
-            <MudTimelineItem Color="GetActiveColor(2)" Variant="Variant.Outlined" Size="Size.Medium">
-                <ItemContent>
-                    <MudAlert Severity="GetActiveSeverity(2)">Enter your WIFI credentials</MudAlert>
-                </ItemContent>
-                <ItemDot>
-                    <MudText>3</MudText>
-                </ItemDot>
-            </MudTimelineItem>
-            <MudTimelineItem Color="GetActiveColor(3)" Variant="Variant.Outlined" Size="Size.Medium">
-                <ItemContent>
-                    <MudAlert Severity="GetActiveSeverity(3)">Upload credentials to the device</MudAlert>
-                </ItemContent>
-                <ItemDot>
-                    <MudText>4</MudText>
-                </ItemDot>
-            </MudTimelineItem>
-            <MudTimelineItem Color="GetActiveColor(4)" Variant="Variant.Outlined" Size="Size.Medium">
-                <ItemContent>
-                    <MudAlert Severity="GetActiveSeverity(4)">Configure device's settings</MudAlert>
-                </ItemContent>
-                <ItemDot>
-                    <MudText>5</MudText>
-                </ItemDot>
-            </MudTimelineItem>
-        </MudTimeline>
+        <div class="wizard-steps">
+            <MudTimeline 
+                TimelineOrientation="TimelineOrientation.Horizontal" 
+                TimelinePosition="TimelinePosition.Top">
+                <MudTimelineItem Color="GetActiveColor(0)" Variant="Variant.Outlined" Size="Size.Medium">
+                    <ItemContent>
+                        <MudAlert NoIcon="true" Severity="GetActiveSeverity(0)">Select the device type and category</MudAlert>
+                    </ItemContent>
+                    <ItemDot>
+                        <MudText>1</MudText>
+                    </ItemDot>
+                </MudTimelineItem>
+                <MudTimelineItem Color="GetActiveColor(1)" Variant="Variant.Outlined" Size="Size.Medium">
+                    <ItemContent>
+                        <MudAlert NoIcon="true" Severity="GetActiveSeverity(1)">Select your server's network adapter</MudAlert>
+                    </ItemContent>
+                    <ItemDot>
+                        <MudText>2</MudText>
+                    </ItemDot>
+                </MudTimelineItem>
+                <MudTimelineItem Color="GetActiveColor(2)" Variant="Variant.Outlined" Size="Size.Medium">
+                    <ItemContent>
+                        <MudAlert NoIcon="true" Severity="GetActiveSeverity(2)">Enter your WIFI credentials</MudAlert>
+                    </ItemContent>
+                    <ItemDot>
+                        <MudText>3</MudText>
+                    </ItemDot>
+                </MudTimelineItem>
+                <MudTimelineItem Color="GetActiveColor(3)" Variant="Variant.Outlined" Size="Size.Medium">
+                    <ItemContent>
+                        <MudAlert NoIcon="true" Severity="GetActiveSeverity(3)">Upload credentials to the device</MudAlert>
+                    </ItemContent>
+                    <ItemDot>
+                        <MudText>4</MudText>
+                    </ItemDot>
+                </MudTimelineItem>
+                <MudTimelineItem Color="GetActiveColor(4)" Variant="Variant.Outlined" Size="Size.Medium">
+                    <ItemContent>
+                        <MudAlert NoIcon="true" Severity="GetActiveSeverity(4)">Configure device's settings</MudAlert>
+                    </ItemContent>
+                    <ItemDot>
+                        <MudText>5</MudText>
+                    </ItemDot>
+                </MudTimelineItem>
+            </MudTimeline>
+        </div>
         <div @onkeydown="HandleKeyDown" class="@GetStepContainerClass()">
         @switch (_currentStep)
         {

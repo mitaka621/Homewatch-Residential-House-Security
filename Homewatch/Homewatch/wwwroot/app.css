@@ -217,7 +217,6 @@ textarea,
 }
 
 .mud-alert:not(.mud-snackbar) {
-  border-left: 4px solid;
   backdrop-filter: blur(10px);
 }
 
@@ -227,7 +226,6 @@ textarea,
     rgba(76, 175, 80, 0.1),
     rgba(139, 195, 74, 0.1)
   ) !important;
-  border-left-color: #4caf50;
 }
 
 .mud-alert-filled-info:not(.mud-snackbar) {
@@ -236,7 +234,6 @@ textarea,
     rgba(33, 150, 243, 0.1),
     rgba(3, 169, 244, 0.1)
   ) !important;
-  border-left-color: #2196f3;
 }
 
 .mud-chip {
@@ -253,7 +250,6 @@ textarea,
     rgba(119, 107, 231, 0.2),
     rgba(255, 110, 199, 0.1)
   ) !important;
-  border-left: 3px solid #776be7 !important;
   border-radius: 0 25px 25px 0 !important;
 }
 

@@ -8,3 +8,26 @@
     flex: 1 1 auto;
     min-height: 0;
 }
+
+.wizard-steps {
+    flex-shrink: 0;
+    margin-bottom: 52px;
+}
+
+@media (max-height: 824px), (max-width: 959px) {
+    .wizard-steps {
+        margin-bottom: 16px;
+    }
+
+    .wizard-steps ::deep .mud-timeline-item-content {
+        display: none;
+    }
+
+    .wizard-steps ::deep .mud-timeline-item .mud-timeline-item-divider {
+        min-height: 48px;
+    }
+
+    .wizard-steps ::deep .mud-timeline::before {
+        top: 23px;
+    }
+}

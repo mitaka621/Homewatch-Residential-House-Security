@@ -1,3 +1,5 @@
+using Homewatch.Contracts.Enums;
+
 namespace Homewatch.Contracts.Abstractions.Services
 {
     public interface IAlarmService
@@ -10,7 +12,7 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         bool DidDeviceRaiseTheAlarm(Guid deviceId);
 
-        void Trigger(Guid deviceId);
+        bool Trigger(Guid deviceId, AlarmTriggerSource source = AlarmTriggerSource.Device, string description = "");
 
         void ResetAll();
 

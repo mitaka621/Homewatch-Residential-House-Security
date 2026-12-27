@@ -17,6 +17,11 @@ namespace Homewatch.Contracts.Models
         [EnumDataType(typeof(DeviceTypeCategories), ErrorMessage = "Category is not a recognized value.")]
         public DeviceTypeCategories DeviceCategory { get; set; }
 
+        public DeviceTypeAttributes Attributes { get; set; }
+
+        [StringLength(100, ErrorMessage = "Main board must be at most 100 characters.")]
+        public string? MainBoard { get; set; }
+
         public IBrowserFile? IconFile { get; set; }
     }
 }

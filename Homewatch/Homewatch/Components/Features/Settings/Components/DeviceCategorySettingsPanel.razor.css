@@ -1,0 +1,110 @@
+.category-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+.category-content {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    padding: 14px clamp(12px, 0.85vw, 16px) clamp(12px, 0.85vw, 16px);
+}
+
+.category-preview {
+    position: relative;
+    --device-category-icon-size: clamp(5rem, 7vw, 9rem);
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: max(160px, calc(100dvh - 416px));
+    padding: 4px;
+    background: rgba(119, 107, 231, 0.12);
+    border-bottom: 1px solid rgba(119, 107, 231, 0.25);
+}
+
+.category-preview-upload {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+    border-radius: 8px;
+    background: rgba(30, 30, 46, 0.85);
+}
+
+.category-preview ::deep .category-preview-progress {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 8px;
+    width: auto;
+}
+
+.category-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.category-heading ::deep .category-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: clamp(1.05rem, 0.9rem + 0.35vw, 1.35rem);
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.category-heading ::deep .category-count {
+    white-space: nowrap;
+}
+
+.category-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.category-watchdog {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 10px 12px 12px;
+    border: 1px solid rgba(119, 107, 231, 0.25);
+    border-radius: 14px;
+    background: rgba(119, 107, 231, 0.06);
+}
+
+.category-watchdog-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: -4px;
+}
+
+.category-watchdog-title ::deep .mud-icon-root {
+    cursor: help;
+}
+
+.category-watchdog-help {
+    max-width: 260px;
+    text-align: left;
+}
+
+.category-settings ::deep .mud-input-control {
+    margin: 0;
+}
+
+@media (max-width: 959.98px) {
+    .category-panel {
+        display: grid;
+        grid-template-columns: minmax(150px, 34%) minmax(0, 1fr);
+    }
+
+    .category-preview {
+        aspect-ratio: auto;
+        max-height: none;
+        border-bottom: none;
+        border-right: 1px solid rgba(119, 107, 231, 0.25);
+    }
+}

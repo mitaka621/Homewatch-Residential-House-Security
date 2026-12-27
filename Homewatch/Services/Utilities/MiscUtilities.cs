@@ -6,10 +6,12 @@ namespace Homewatch.Core.Utilities
     {
         public static string GetDisplayNameAttributeValue(Enum value)
         {
-            var field = value.GetType().GetField(value.ToString());
-            var attribute = field?.GetCustomAttributes(typeof(DisplayAttribute), false)
-                .FirstOrDefault() as DisplayAttribute;
-            return attribute?.Name ?? value.ToString();
+            return GetDisplayAttribute(value)?.Name ?? value.ToString();
+        }
+
+        public static string GetDisplayDescriptionAttributeValue(Enum value)
+        {
+            return GetDisplayAttribute(value)?.Description ?? string.Empty;
         }
 
         public static bool ValidateModel<T>(T model)
@@ -72,6 +74,14 @@ namespace Homewatch.Core.Utilities
 
             var finalRounded = Math.Round(elapsedTime.TotalDays);
             return $"{finalRounded} day{(finalRounded != 1 ? "s" : string.Empty)} ago";
+        }
+
+        private static DisplayAttribute? GetDisplayAttribute(Enum value)
+        {
+            return value.GetType()
+                .GetField(value.ToString())?
+                .GetCustomAttributes(typeof(DisplayAttribute), false)
+                .FirstOrDefault() as DisplayAttribute;
         }
     }
 }

@@ -43,7 +43,9 @@ namespace Homewatch.Infrastructure.Repositories
                     .SetProperty(c => c.Description, dto.Description)
                     .SetProperty(c => c.DeviceCategory, dto.DeviceCategory)
                     .SetProperty(c => c.IconName, dto.IconName)
-                    .SetProperty(c => c.IconUpdatedAt, dto.IconUpdatedAt));
+                    .SetProperty(c => c.IconUpdatedAt, dto.IconUpdatedAt)
+                    .SetProperty(c => c.Attributes, dto.Attributes)
+                    .SetProperty(c => c.MainBoard, dto.MainBoard));
 
             return result != 0;
         }
@@ -159,6 +161,19 @@ namespace Homewatch.Infrastructure.Repositories
                 .GroupBy(x => x.DeviceCategory)
                 .Select(group => new { Category = group.Key, Count = group.Count() })
                 .ToDictionaryAsync(x => x.Category, x => x.Count);
+        }
+
+        public async Task<List<string>> GetMainBoardsAsync()
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+            return await db.DeviceTypes
+                .AsNoTracking()
+                .Where(x => x.MainBoard != null)
+                .Select(x => x.MainBoard!)
+                .Distinct()
+                .OrderBy(x => x)
+                .ToListAsync();
         }
     }
 }

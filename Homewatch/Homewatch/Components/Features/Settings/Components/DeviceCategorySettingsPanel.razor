@@ -1,0 +1,209 @@
+@inject IDeviceCategorySettingsService _deviceCategorySettingsService
+@inject IDeviceTypeVideoStorageService _deviceTypeVideoStorageService
+@inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@inject ISnackbar _snackbar
+@inject ILogger<DeviceCategorySettingsPanel> _logger
+
+<MudCard Elevation="6">
+    <div class="category-panel">
+        <div class="category-preview">
+            <DeviceCategoryPicture Category="Settings.DeviceCategory" Settings="Settings" />
+            <div class="category-preview-upload">
+                <MudFileUpload T="IBrowserFile"
+                               Accept="@string.Join(", ", _deviceTypeVideoStorageService.AllowedContentTypes)"
+                               FilesChanged="UploadPreviewVideoAsync"
+                               MaximumFileCount="1"
+                               Disabled="_isUploading">
+                    <ActivatorContent>
+                        <MudTooltip Text="@(Settings.PreviewVideoName is null ? "Upload preview video" : "Replace preview video")">
+                            <MudIconButton Icon="@Icons.Material.Filled.VideoFile"
+                                           Color="Color.Primary"
+                                           Size="Size.Small"
+                                           Disabled="_isUploading"
+                                           aria-label="Upload preview video" />
+                        </MudTooltip>
+                    </ActivatorContent>
+                </MudFileUpload>
+            </div>
+            @if (_isUploading)
+            {
+                <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="category-preview-progress" />
+            }
+        </div>
+
+        <div class="category-content">
+            <div class="category-heading">
+                <MudIcon Icon="@DeviceCategoryAppearance.GetIcon(Settings.DeviceCategory)" Color="@DeviceCategoryAppearance.GetColor(Settings.DeviceCategory)" />
+                <MudText Typo="Typo.h6" Class="category-name">@MiscUtilities.GetDisplayNameAttributeValue(Settings.DeviceCategory)</MudText>
+                <MudText Typo="Typo.body2" Class="category-count mud-text-secondary">@(DeviceTypeCount == 1 ? "1 device type" : $"{DeviceTypeCount} device types")</MudText>
+            </div>
+
+            <div class="category-settings">
+                <div class="category-watchdog">
+                    <div class="category-watchdog-title">
+                        <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">Device response watchdog</MudText>
+                        <MudTooltip Arrow="true" Placement="Placement.Top">
+                            <TooltipContent>
+                                <div class="category-watchdog-help">Checks if every paired device of this category has sent telemetry within the expected communication period. If not, everyone is notified or the alarm is triggered.</div>
+                            </TooltipContent>
+                            <ChildContent>
+                                <MudIcon Icon="@Icons.Material.Filled.HelpOutline" Size="Size.Small" Color="Color.Info" tabindex="0" aria-label="About the device response watchdog" />
+                            </ChildContent>
+                        </MudTooltip>
+                    </div>
+
+                    <MudSelect T="CommunicationPeriod"
+                               Value="Settings.ExpectedCommunicationPeriod"
+                               ValueChanged="ChangeExpectedCommunicationPeriodAsync"
+                               Label="Expected communication period"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Dense="true"
+                               ToStringFunc="@(period => MiscUtilities.GetDisplayNameAttributeValue(period))"
+                               Disabled="@(!Settings.IsTelemetrySaved || _isSaving)">
+                        @foreach (var period in Enum.GetValues<CommunicationPeriod>())
+                        {
+                            <MudSelectItem Value="period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
+                        }
+                    </MudSelect>
+
+                    <MudSelect T="MissedCommunicationAction"
+                               Value="Settings.MissedCommunicationAction"
+                               ValueChanged="ChangeMissedCommunicationActionAsync"
+                               Label="If a device does not respond"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Dense="true"
+                               ToStringFunc="@(action => MiscUtilities.GetDisplayNameAttributeValue(action))"
+                               Disabled="@(!Settings.IsTelemetrySaved || Settings.ExpectedCommunicationPeriod == CommunicationPeriod.DoNotCheck || _isSaving)">
+                        @foreach (var action in Enum.GetValues<MissedCommunicationAction>())
+                        {
+                            <MudSelectItem Value="action">@MiscUtilities.GetDisplayNameAttributeValue(action)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+
+                <MudSelect T="RetentionPeriod"
+                           Value="Settings.TelemetryRetention"
+                           ValueChanged="ChangeTelemetryRetentionAsync"
+                           Label="Delete telemetry after"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Dense="true"
+                           ToStringFunc="@(period => MiscUtilities.GetDisplayNameAttributeValue(period))"
+                           Disabled="@(!Settings.IsTelemetrySaved || _isSaving)">
+                    @foreach (var period in Enum.GetValues<RetentionPeriod>())
+                    {
+                        <MudSelectItem Value="period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
+                    }
+                </MudSelect>
+
+                @if (!Settings.IsTelemetrySaved)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">The server does not save telemetry for this category yet.</MudText>
+                }
+            </div>
+        </div>
+    </div>
+</MudCard>
+
+@code {
+    [Parameter, EditorRequired]
+    public DeviceCategorySettingsModel Settings { get; set; } = default!;
+
+    [Parameter]
+    public int DeviceTypeCount { get; set; }
+
+    [Parameter]
+    public EventCallback OnPreviewVideoChanged { get; set; }
+
+    private bool _isSaving;
+    private bool _isUploading;
+
+    private async Task ChangeExpectedCommunicationPeriodAsync(CommunicationPeriod period)
+    {
+        if (await TrySaveAsync(() => _deviceCategorySettingsService.UpdateCommunicationSettingsAsync(Settings.DeviceCategory, period, Settings.MissedCommunicationAction)))
+        {
+            Settings.ExpectedCommunicationPeriod = period;
+        }
+    }
+
+    private async Task ChangeMissedCommunicationActionAsync(MissedCommunicationAction action)
+    {
+        if (await TrySaveAsync(() => _deviceCategorySettingsService.UpdateCommunicationSettingsAsync(Settings.DeviceCategory, Settings.ExpectedCommunicationPeriod, action)))
+        {
+            Settings.MissedCommunicationAction = action;
+        }
+    }
+
+    private async Task ChangeTelemetryRetentionAsync(RetentionPeriod retention)
+    {
+        if (await TrySaveAsync(() => _deviceCategorySettingsService.UpdateTelemetryRetentionAsync(Settings.DeviceCategory, retention)))
+        {
+            Settings.TelemetryRetention = retention;
+        }
+    }
+
+    private async Task<bool> TrySaveAsync(Func<Task> save)
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return false;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            await save();
+
+            _snackbar.Add($"{MiscUtilities.GetDisplayNameAttributeValue(Settings.DeviceCategory)} settings saved.", Severity.Success);
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save the settings of the {DeviceCategory} category", Settings.DeviceCategory);
+            _snackbar.Add("Failed to save the settings.", Severity.Error);
+
+            return false;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task UploadPreviewVideoAsync(IBrowserFile? file)
+    {
+        if (file is null || !await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        if (DeviceTypeFileValidator.GetError(file, _deviceTypeVideoStorageService) is { } error)
+        {
+            _snackbar.Add(error, Severity.Error);
+            return;
+        }
+
+        _isUploading = true;
+
+        try
+        {
+            await _deviceCategorySettingsService.UpdatePreviewVideoAsync(Settings.DeviceCategory, file, CancellationToken.None);
+            await OnPreviewVideoChanged.InvokeAsync();
+
+            _snackbar.Add("Preview video saved.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save the preview video of the {DeviceCategory} category", Settings.DeviceCategory);
+            _snackbar.Add("Failed to save the preview video.", Severity.Error);
+        }
+        finally
+        {
+            _isUploading = false;
+        }
+    }
+}

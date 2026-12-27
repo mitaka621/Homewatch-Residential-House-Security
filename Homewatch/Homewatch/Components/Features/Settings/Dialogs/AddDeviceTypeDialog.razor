@@ -8,84 +8,108 @@
     <DialogContent>
         <MudForm @ref="_form" Model="_model" ValidationDelay="0">
             <div class="device-type-dialog">
-            <MudGrid>
-                <MudItem xs="6">
-                     <MudStack Spacing="3" Class="device-type-form-column">
-                        
-                        <MudTextField @bind-Value="_model.Name"
-                                      Label="Name"
-                                      Variant="Variant.Outlined"
-                                      For="@(() => _model.Name)"
-                                      Immediate="true"
-                                      Disabled="_isSubmitting" />
+                <div class="device-type-fields">
+                    <MudTextField @bind-Value="_model.Name"
+                                  Label="Name"
+                                  Variant="Variant.Outlined"
+                                  For="@(() => _model.Name)"
+                                  Immediate="true"
+                                  Disabled="_isSubmitting" />
 
-                        <MudTextField @bind-Value="_model.Description"
-                                      Label="Description (optional)"
-                                      Variant="Variant.Outlined"
-                                      For="@(() => _model.Description)"
-                                      Immediate="true"
-                                      Lines="3"
-                                      Class="device-type-description-field"
-                                      Disabled="_isSubmitting" />
+                    <MudTextField @bind-Value="_model.Description"
+                                  Label="Description (optional)"
+                                  Variant="Variant.Outlined"
+                                  For="@(() => _model.Description)"
+                                  Immediate="true"
+                                  Lines="3"
+                                  Disabled="_isSubmitting" />
 
+                    <div class="device-type-field-row">
                         <MudSelect T="DeviceTypeCategories"
                                    Label="Category"
                                    Variant="Variant.Outlined"
                                    @bind-Value="_model.DeviceCategory"
                                    For="@(() => _model.DeviceCategory)"
+                                   ToStringFunc="@(category => MiscUtilities.GetDisplayNameAttributeValue(category))"
                                    HelperText="@(_isCategoryLocked ? "The category cannot be changed while devices are using this device type." : null)"
                                    Disabled="@(_isSubmitting || _isCategoryLocked)">
                             @foreach (var category in Enum.GetValues<DeviceTypeCategories>())
                             {
-                                <MudSelectItem Value="@category">@category</MudSelectItem>
+                                <MudSelectItem Value="@category">@MiscUtilities.GetDisplayNameAttributeValue(category)</MudSelectItem>
                             }
                         </MudSelect>
-                    </MudStack>
-                </MudItem>
-                <MudItem xs="6">
-                    <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Center">
-                        <MudStack Spacing="0">
-                            <img style="width:300px; height:300px; object-fit:cover" src="@_previewIconUrl" />
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">300x300px</MudText>
-                        </MudStack>
-                        <MudStack Spacing="0">
-                            <img style="width:200px; height:200px; object-fit:cover" src="@_previewIconUrl" />
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">200x200px</MudText>
-                        </MudStack>
-                        <MudStack Spacing="0">
-                            <img style="width:50px; height:50px; object-fit:cover" src="@_previewIconUrl" />
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">50x50px</MudText>
-                        </MudStack>
-                    </MudStack> 
-                        <div>
-                            <MudFileUpload T="IBrowserFile"
-                                           Accept="@string.Join(", ", _deviceTypeIconStorageService.AllowedContentTypes)"
-                                           FilesChanged="OnFileChanged"
-                                           MaximumFileCount="1"
-                                           MaxFileSize="@_maxIconSizeBytes"
-                                           Disabled="_isSubmitting">
-                                <ActivatorContent>
-                                    <MudButton Variant="Variant.Outlined"
-                                               Color="Color.Primary"
-                                               StartIcon="@Icons.Material.Filled.UploadFile"
-                                               FullWidth="true"
-                                               Disabled="_isSubmitting">
-                                        @(_model.IconFile is null ? "Upload Icon" : _model.IconFile.Name)
-                                    </MudButton>
-                                </ActivatorContent>
-                            </MudFileUpload>
-                            @if (!string.IsNullOrEmpty(_iconError))
-                            {
-                                <MudText Typo="Typo.caption" Color="Color.Error" Class="mt-1">@_iconError</MudText>
-                            }
-                        </div>
-                </MudItem>
-            </MudGrid>
+
+                        <MudAutocomplete T="string"
+                                         @bind-Value="_model.MainBoard"
+                                         For="@(() => _model.MainBoard)"
+                                         Label="Main board (optional)"
+                                         Variant="Variant.Outlined"
+                                         SearchFunc="SearchMainBoardsAsync"
+                                         MinCharacters="0"
+                                         Modal="false"
+                                         CoerceValue="true"
+                                         ResetValueOnEmptyText="true"
+                                         Immediate="true"
+                                         HelperText="Choose a board or type a new one."
+                                         Disabled="_isSubmitting">
+                            <NoItemsTemplate>
+                                <MudText Typo="Typo.body2" Class="px-4 py-2 mud-text-secondary">
+                                    @(string.IsNullOrWhiteSpace(_searchedMainBoard) ? "No boards yet. Type a name to add one." : $"\"{_searchedMainBoard}\" will be added as a new board.")
+                                </MudText>
+                            </NoItemsTemplate>
+                        </MudAutocomplete>
+                    </div>
+                </div>
+
+                <div class="device-type-icon-column">
+                    <DeviceTypePicture IconUrl="@_previewIconUrl"
+                                       Name="@_model.Name"
+                                       Attributes="_model.Attributes"
+                                       MainBoard="@_model.MainBoard" />
+                    <MudFileUpload T="IBrowserFile"
+                                   Accept="@string.Join(", ", _deviceTypeIconStorageService.AllowedContentTypes)"
+                                   FilesChanged="OnIconChanged"
+                                   MaximumFileCount="1"
+                                   Disabled="_isSubmitting">
+                        <ActivatorContent>
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       StartIcon="@Icons.Material.Filled.UploadFile"
+                                       FullWidth="true"
+                                       Disabled="_isSubmitting">
+                                @(_model.IconFile is null ? "Upload Icon" : _model.IconFile.Name)
+                            </MudButton>
+                        </ActivatorContent>
+                    </MudFileUpload>
+                    @if (!string.IsNullOrEmpty(_iconError))
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Error">@_iconError</MudText>
+                    }
+                </div>
+
+                <div class="device-type-attributes">
+                    @foreach (var attribute in DeviceTypeAttributeAppearance.All)
+                    {
+                        <label class="@GetAttributeClass(attribute)" @key="attribute">
+                            <MudIcon Icon="@DeviceTypeAttributeAppearance.GetIcon(attribute)" />
+                            <span class="device-type-attribute-text">
+                                <MudText Typo="Typo.subtitle2">@MiscUtilities.GetDisplayNameAttributeValue(attribute)</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@MiscUtilities.GetDisplayDescriptionAttributeValue(attribute)</MudText>
+                            </span>
+                            <MudSwitch T="bool"
+                                       Value="_model.Attributes.HasFlag(attribute)"
+                                       ValueChanged="@((bool isEnabled) => SetAttribute(attribute, isEnabled))"
+                                       Color="Color.Primary"
+                                       Class="ma-0"
+                                       Disabled="_isSubmitting" />
+                        </label>
+                    }
+                </div>
             </div>
 
             @if (!string.IsNullOrEmpty(_submitError))
             {
-                <MudAlert Severity="Severity.Error" NoIcon="true">@_submitError</MudAlert>
+                <MudAlert Severity="Severity.Error" NoIcon="true" Class="mt-4">@_submitError</MudAlert>
             }
 
         </MudForm>
@@ -116,6 +140,9 @@
     [Parameter]
     public DeviceTypeDisplayModel? DeviceType { get; set; }
 
+    [Parameter]
+    public DeviceTypeCategories? Category { get; set; }
+
     private MudForm _form = default!;
     private readonly CreateDeviceTypeModel _model = new();
     private string? _iconError;
@@ -123,8 +150,8 @@
     private bool _isSubmitting;
     private bool _isCategoryLocked;
     private string? _previewIconUrl;
-
-    private long _maxIconSizeBytes;
+    private List<string> _mainBoards = new();
+    private string? _searchedMainBoard;
 
     private bool IsEditMode => DeviceType is not null;
 
@@ -136,15 +163,15 @@
             return;
         }
 
-        _maxIconSizeBytes = long.Parse(
-                _configuration.GetSection("DeviceTypeIconsConfig")["MaxIconSizeBytes"]
-                ?? throw new ArgumentNullException("DeviceTypeIconsConfig:MaxIconSizeBytes not configured"));
+        _mainBoards = await _deviceTypeService.GetMainBoardsAsync();
 
         if (DeviceType is not null)
         {
             _model.Name = DeviceType.Name;
             _model.Description = DeviceType.Description ?? string.Empty;
             _model.DeviceCategory = DeviceType.DeviceCategory;
+            _model.Attributes = DeviceType.Attributes;
+            _model.MainBoard = DeviceType.MainBoard;
 
             _previewIconUrl = DeviceType.GetIconUrl(_deviceTypeIconStorageService);
 
@@ -153,51 +180,56 @@
             return;
         }
 
-        _previewIconUrl =_deviceTypeIconStorageService
-            .BuildPublicUrl( _configuration.GetSection("DeviceTypeIconsConfig")["DefaultIconName"]
-                ?? throw new ArgumentNullException("DeviceTypeIconsConfig:MaxIconSizeBytes not configured"), DateTime.MinValue);
+        _model.DeviceCategory = Category ?? default;
+
+        _previewIconUrl = _deviceTypeIconStorageService
+            .BuildPublicUrl(_configuration.GetSection("DeviceTypeIconsConfig")["DefaultIconName"]
+                ?? throw new ArgumentNullException("DeviceTypeIconsConfig:DefaultIconName not configured"), DateTime.MinValue);
     }
-    private async Task OnFileChanged(IBrowserFile? file)
+
+    private async Task OnIconChanged(IBrowserFile? file)
     {
-        _iconError = null;
         _submitError = null;
+        _iconError = file is null ? null : DeviceTypeFileValidator.GetError(file, _deviceTypeIconStorageService);
+        _model.IconFile = _iconError is null ? file : null;
 
-        if (file is null)
+        if (_model.IconFile is not null)
         {
-            _model.IconFile = null;
-            return;
+            _previewIconUrl = await ReadAsDataUrlAsync(_model.IconFile);
         }
+    }
 
-        var extension = Path.GetExtension(file.Name).ToLowerInvariant();
-        if (!_deviceTypeIconStorageService.AllowedExtension.Contains(extension))
-        {
-            _iconError = "Only .svg, .png, .jpg, and .jpeg files are allowed.";
-            _model.IconFile = null;
-            return;
-        }
+    private Task<IEnumerable<string>> SearchMainBoardsAsync(string? text, CancellationToken cancellationToken)
+    {
+        _searchedMainBoard = text?.Trim();
 
-        if (!_deviceTypeIconStorageService.AllowedContentTypes.Contains(file.ContentType))
-        {
-            _iconError = "File must be of type image/svg+xml.";
-            _model.IconFile = null;
-            return;
-        }
+        var isSelectedBoard = _mainBoards.Contains(text ?? string.Empty, StringComparer.OrdinalIgnoreCase);
 
-        if (file.Size > _maxIconSizeBytes)
-        {
-            _iconError = $"File must be smaller than {_maxIconSizeBytes / 1024} KB.";
-            _model.IconFile = null;
-            return;
-        }
+        return Task.FromResult(string.IsNullOrWhiteSpace(text) || isSelectedBoard
+            ? _mainBoards
+            : _mainBoards.Where(x => x.Contains(text, StringComparison.OrdinalIgnoreCase)));
+    }
 
-        _model.IconFile = file;
+    private void SetAttribute(DeviceTypeAttributes attribute, bool isEnabled)
+    {
+        _model.Attributes = isEnabled ? _model.Attributes | attribute : _model.Attributes & ~attribute;
+    }
 
-        await using var stream = file.OpenReadStream(_maxIconSizeBytes);
+    private string GetAttributeClass(DeviceTypeAttributes attribute)
+    {
+        return _model.Attributes.HasFlag(attribute)
+            ? "device-type-attribute device-type-attribute-enabled"
+            : "device-type-attribute";
+    }
+
+    private async Task<string> ReadAsDataUrlAsync(IBrowserFile file)
+    {
+        await using var stream = file.OpenReadStream(_deviceTypeIconStorageService.MaxFileSizeBytes);
 
         using var memoryStream = new MemoryStream();
         await stream.CopyToAsync(memoryStream);
 
-        _previewIconUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(memoryStream.ToArray())}";
+        return $"data:{file.ContentType};base64,{Convert.ToBase64String(memoryStream.ToArray())}";
     }
 
     private async Task SubmitAsync()

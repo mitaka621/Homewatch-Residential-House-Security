@@ -15,5 +15,8 @@ namespace Homewatch.Contracts.Enums
 
         [Display(Name = "Environment Sensor")]
         EnvironmentSensor,
+
+        [Display(Name = "Vent Fan")]
+        VentFan,
     }
 }

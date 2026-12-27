@@ -1,20 +1,75 @@
-.device-type-dialog ::deep .device-type-form-column {
-    height: 100%;
+.device-type-dialog {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    gap: 24px;
+    padding-top: 8px;
 }
 
-.device-type-dialog ::deep .device-type-form-column > * {
-    flex: 0 0 auto;
+.device-type-fields,
+.device-type-icon-column {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
-.device-type-dialog ::deep .device-type-form-column > .device-type-description-field {
+.device-type-field-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.device-type-icon-column {
+    --device-type-picture-height: 232px;
+}
+
+.device-type-attributes {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: 12px;
+}
+
+.device-type-attribute {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 8px 10px 16px;
+    border: 1px solid rgba(119, 107, 231, 0.2);
+    border-radius: 12px;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.device-type-attribute:hover {
+    border-color: rgba(119, 107, 231, 0.5);
+}
+
+.device-type-attribute-enabled {
+    border-color: rgba(119, 107, 231, 0.5);
+    background: rgba(119, 107, 231, 0.12);
+    color: #b9b2f5;
+}
+
+.device-type-attribute-text {
+    display: flex;
     flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
 }
 
-.device-type-dialog ::deep .device-type-description-field .mud-input-control-input-container,
-.device-type-dialog ::deep .device-type-description-field .mud-input {
-    flex: 1 1 auto;
+.device-type-attribute-text ::deep .mud-typography-subtitle2 {
+    color: var(--mud-palette-text-primary);
 }
 
-.device-type-dialog ::deep .device-type-description-field .mud-input {
-    align-items: stretch;
+@media (max-width: 959.98px) {
+    .device-type-dialog {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 599.98px) {
+    .device-type-field-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
