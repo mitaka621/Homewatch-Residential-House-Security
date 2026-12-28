@@ -26,102 +26,145 @@
         Video Replay & Events
     </MudText>
 
-    <div class="replay-layout">
+    <div class="replay-layout @(_areFiltersHidden ? "filters-hidden" : string.Empty)">
         <MudPaper Elevation="4" Class="replay-filter-card">
-            <div class="replay-time-range">
-                <TimeRangePanel Periods="_periods"
-                                TimeRange="_selectedTimeRange"
-                                MaximumDuration="_maximumReplayDuration"
-                                IsInline="true"
-                                IsDisabled="_isFiltering"
-                                OnTimeRangeChanged="ChangeTimeRangeAsync" />
-            </div>
-            <div class="replay-filter-fields">
-                <div class="replay-filter-column">
-                    <MudSelectExtended T="NameAndIdWithStatusModel" Label="Camera Filter"
-                        MultiSelection="true"
-                        ItemCollection="_allCamerasNameAndId"
-                        PopoverClass="@(_showUnpairedCameras ? string.Empty : "hide-unpaired-cameras")"
-                        SearchBox="true"
-                        SearchBoxAutoFocus="true"
-                        SearchBoxClearable="true"
-                        SearchBoxVariant="Variant.Text"
-                        SearchBoxPlaceholder="Search cameras..."
-                        SearchFunc="@CameraFilterSearch"
-                        ToStringFunc="@(camera => GetCameraLabel(camera))"
-                        @bind-SelectedValues="_selectedCameraIds"
-                        @bind-SelectedValues:after="UpdateFootageAvailability">
-                        <ItemTemplate>
-                            <MudCheckBox T="bool"
-                                Value="@context.IsSelected"
-                                Color="Color.Primary"
-                                Dense="true"
-                                Style="pointer-events: none;" />
-                            <div class="mud-list-item-text-extended @(context.Value?.PairStatus == DevicePairStatus.Paired ? string.Empty : "unpaired-camera")">
-                                <MudText Typo="Typo.body1">@GetCameraLabel(context.Value)</MudText>
-                            </div>
-                        </ItemTemplate>
-                        <StaticContent>
-                            <MudStack Row="true" Justify="Justify.FlexStart" Style="width:100%">
-                                <MudSwitch T="bool"
-                                           Value="_showUnpairedCameras"
-                                           ValueChanged="OnShowUnpairedCamerasChanged"
-                                           Label="Show unpaired cameras"
-                                           Color="Color.Primary"
-                                           Class="ml-4" />
-                            </MudStack>
-                        </StaticContent>
-                    </MudSelectExtended>
-                    <MudSelect T="Guid" Label="Footage Source Location"
-                               @bind-Value="_selectedFootageTargetLocationId"
-                               ToStringFunc="@(locationId => GetFootageAvailabilityLocation(locationId)?.LocationName ?? string.Empty)"
-                               MultiSelection="false">
-                        @foreach (var locationId in _replayFootageAvailabilityLocations.Select(x => x.LocationId))
-                        {
-                            <MudSelectItem Value="@locationId">
-                                @{
-                                    var location = GetFootageAvailabilityLocation(locationId);
-                                }
-                                @if (location != null)
-                                {
-                                    <MudGrid>
-                                        <MudItem xs="12" lg="8">
-                                            <MudText>@location.LocationName</MudText>
-                                        </MudItem>
-                                        <MudItem xs="12" lg="4">
-                                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.FlexEnd">
-                                                <MudProgressLinear Style="width:50px" Color="@(location.AvailabilityPercentage < 70 ? Color.Error : Color.Success)" Value="location.AvailabilityPercentage" />
-                                                <MudText Style="text-wrap:nowrap" Typo="Typo.subtitle1">@Math.Floor(location.AvailabilityPercentage) %</MudText>
-                                            </MudStack>
-                                        </MudItem>
-                                    </MudGrid>
-                                }
-                            </MudSelectItem>
-                        }
-                    </MudSelect>
-                </div>
-                <div class="replay-filter-column">
-                    <MudSelect T="CameraEvents" Label="Event Type Filter"
-                        @bind-SelectedValues="_selectedEventTypes"
-                        MultiSelection="true">
-                        @foreach (var item in Enum.GetValues<CameraEvents>())
-                        {
-                            <MudSelectItem Value="@item">
-                                @MiscUtilities.GetDisplayNameAttributeValue(item)
-                            </MudSelectItem>
-                        }
-                    </MudSelect>
-                    <MudButton Class="replay-apply-button" Variant="Variant.Filled" Color="Color.Primary" OnClick="FilterCameras" Disabled="_isFiltering || _selectedTimeRange == null">
-                        @if (_isFiltering)
-                        {
-                            <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
-                            <MudText Class="ms-2">Processing</MudText>
-                        }
-                        else
-                        {
-                            <MudText>Apply Filters</MudText>
-                        }
+            <div class="replay-filter-header">
+                @if (_areFiltersHidden)
+                {
+                    <MudButton Class="replay-show-filters"
+                               Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.FilterAlt"
+                               OnClick="ToggleFilters">
+                        Show Filters
                     </MudButton>
+                    @if (_currentCameras.Count > 0)
+                    {
+                        <div class="replay-filter-summary">
+                            <div class="replay-filter-summary-item">
+                                <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Small" Color="Color.Primary" />
+                                <span>@_appliedStartDateTime?.ToString("MMM dd, HH:mm") to @_appliedEndDateTime?.ToString("MMM dd, HH:mm")</span>
+                            </div>
+                            <div class="replay-filter-summary-item">
+                                <MudIcon Icon="@Icons.Material.Filled.Videocam" Size="Size.Small" Color="Color.Primary" />
+                                <span>@string.Join(", ", _currentCameras.Select(x => x.Name))</span>
+                            </div>
+                            <div class="replay-filter-summary-item">
+                                <MudIcon Icon="@Icons.Material.Filled.Storage" Size="Size.Small" Color="Color.Primary" />
+                                <span>@GetFootageAvailabilityLocation(_appliedFootageTargetLocationId)?.LocationName</span>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <MudText Typo="Typo.subtitle1">Filters</MudText>
+                    <MudTooltip Text="Hide filters" Placement="Placement.Left" Arrow="true">
+                        <MudIconButton Icon="@Icons.Material.Filled.FilterAltOff"
+                                       Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       aria-label="Hide filters"
+                                       OnClick="ToggleFilters" />
+                    </MudTooltip>
+                }
+            </div>
+            <div class="replay-filter-body">
+                <div class="replay-time-range">
+                    <TimeRangePanel Periods="_periods"
+                                    TimeRange="_selectedTimeRange"
+                                    MaximumDuration="_maximumReplayDuration"
+                                    IsInline="true"
+                                    IsDisabled="_isFiltering"
+                                    OnTimeRangeChanged="ChangeTimeRangeAsync" />
+                </div>
+                <div class="replay-filter-fields">
+                    <div class="replay-filter-column">
+                        <MudSelectExtended T="NameAndIdWithStatusModel" Label="Camera Filter"
+                            MultiSelection="true"
+                            ItemCollection="_allCamerasNameAndId"
+                            PopoverClass="@(_showUnpairedCameras ? string.Empty : "hide-unpaired-cameras")"
+                            SearchBox="true"
+                            SearchBoxAutoFocus="true"
+                            SearchBoxClearable="true"
+                            SearchBoxVariant="Variant.Text"
+                            SearchBoxPlaceholder="Search cameras..."
+                            SearchFunc="@CameraFilterSearch"
+                            ToStringFunc="@(camera => GetCameraLabel(camera))"
+                            @bind-SelectedValues="_selectedCameraIds"
+                            @bind-SelectedValues:after="UpdateFootageAvailability">
+                            <ItemTemplate>
+                                <MudCheckBox T="bool"
+                                    Value="@context.IsSelected"
+                                    Color="Color.Primary"
+                                    Dense="true"
+                                    Style="pointer-events: none;" />
+                                <div class="mud-list-item-text-extended @(context.Value?.PairStatus == DevicePairStatus.Paired ? string.Empty : "unpaired-camera")">
+                                    <MudText Typo="Typo.body1">@GetCameraLabel(context.Value)</MudText>
+                                </div>
+                            </ItemTemplate>
+                            <StaticContent>
+                                <MudStack Row="true" Justify="Justify.FlexStart" Style="width:100%">
+                                    <MudSwitch T="bool"
+                                               Value="_showUnpairedCameras"
+                                               ValueChanged="OnShowUnpairedCamerasChanged"
+                                               Label="Show unpaired cameras"
+                                               Color="Color.Primary"
+                                               Class="ml-4" />
+                                </MudStack>
+                            </StaticContent>
+                        </MudSelectExtended>
+                        <MudSelect T="Guid" Label="Footage Source Location"
+                                   @bind-Value="_selectedFootageTargetLocationId"
+                                   ToStringFunc="@(locationId => GetFootageAvailabilityLocation(locationId)?.LocationName ?? string.Empty)"
+                                   MultiSelection="false">
+                            @foreach (var locationId in _replayFootageAvailabilityLocations.Select(x => x.LocationId))
+                            {
+                                <MudSelectItem Value="@locationId">
+                                    @{
+                                        var location = GetFootageAvailabilityLocation(locationId);
+                                    }
+                                    @if (location != null)
+                                    {
+                                        <MudGrid>
+                                            <MudItem xs="12" lg="8">
+                                                <MudText>@location.LocationName</MudText>
+                                            </MudItem>
+                                            <MudItem xs="12" lg="4">
+                                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.FlexEnd">
+                                                    <MudProgressLinear Style="width:50px" Color="@(location.AvailabilityPercentage < 70 ? Color.Error : Color.Success)" Value="location.AvailabilityPercentage" />
+                                                    <MudText Style="text-wrap:nowrap" Typo="Typo.subtitle1">@Math.Floor(location.AvailabilityPercentage) %</MudText>
+                                                </MudStack>
+                                            </MudItem>
+                                        </MudGrid>
+                                    }
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+                    </div>
+                    <div class="replay-filter-column">
+                        <MudSelect T="CameraEvents" Label="Event Type Filter"
+                            @bind-SelectedValues="_selectedEventTypes"
+                            MultiSelection="true">
+                            @foreach (var item in Enum.GetValues<CameraEvents>())
+                            {
+                                <MudSelectItem Value="@item">
+                                    @MiscUtilities.GetDisplayNameAttributeValue(item)
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudButton Class="replay-apply-button" Variant="Variant.Filled" Color="Color.Primary" OnClick="FilterCameras" Disabled="_isFiltering || _selectedTimeRange == null">
+                            @if (_isFiltering)
+                            {
+                                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                                <MudText Class="ms-2">Processing</MudText>
+                            }
+                            else
+                            {
+                                <MudText>Apply Filters</MudText>
+                            }
+                        </MudButton>
+                    </div>
                 </div>
             </div>
         </MudPaper>
@@ -407,10 +450,16 @@
     private Guid _appliedFootageTargetLocationId = Guid.Empty;
     private List<HLSPlaylistDto> _hLSPlaylists = new();
     private bool _isFiltering = false;
+    private bool _areFiltersHidden = false;
     private int _totalTimelineDurationInMinutes=0;
     private Guid _currentUserId;
     private bool _showUnpairedCameras = false;
     private int _footageAvailabilityRequestVersion = 0;
+
+    private void ToggleFilters()
+    {
+        _areFiltersHidden = !_areFiltersHidden;
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -598,6 +647,7 @@
             _appliedEndDateTime = _userTimeZoneService.ToLocal(timeRange.EndUtc);
             _appliedFootageTargetLocationId = _selectedFootageTargetLocationId;
             _totalTimelineDurationInMinutes = GetTimelineDurationInMinutes();
+            _areFiltersHidden = _currentCameras.Count > 0;
         }
         finally
         {

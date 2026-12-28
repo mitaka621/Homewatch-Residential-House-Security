@@ -24,6 +24,7 @@ namespace Homewatch.Core.BackgroundServices
         private readonly INotificationRepository _notificationRepository;
         private readonly IDeviceCategorySettingsService _deviceCategorySettingsService;
         private readonly Dictionary<DeviceTypeCategories, IDeviceTelemetryRepository> _telemetryRepositories;
+        private readonly ILogMessageRepository _logMessageRepository;
         private readonly ILogger<BackgroundCleanupService> _logger;
         private readonly TimeSpan _cleanupInterval;
 
@@ -39,6 +40,7 @@ namespace Homewatch.Core.BackgroundServices
             INotificationRepository notificationRepository,
             IDeviceCategorySettingsService deviceCategorySettingsService,
             IEnumerable<IDeviceTelemetryRepository> telemetryRepositories,
+            ILogMessageRepository logMessageRepository,
             IConfiguration configuration,
             ILogger<BackgroundCleanupService> logger)
         {
@@ -53,6 +55,7 @@ namespace Homewatch.Core.BackgroundServices
             _notificationRepository = notificationRepository;
             _deviceCategorySettingsService = deviceCategorySettingsService;
             _telemetryRepositories = telemetryRepositories.ToDictionary(x => x.DeviceCategory);
+            _logMessageRepository = logMessageRepository;
             _logger = logger;
 
             _cleanupInterval = TimeSpan.FromMinutes(int.Parse(
@@ -92,6 +95,7 @@ namespace Homewatch.Core.BackgroundServices
             await RunStepAsync("video chunk records without footage", DeleteDbVideoChunkRecordsWithNoFootagePresentAnywhereAsync);
             await RunStepAsync("dismissed notifications", () => CleanupDismissedNotificationsAsync(settings));
             await RunStepAsync("expired telemetry", CleanupExpiredTelemetryAsync);
+            await RunStepAsync("expired logs", () => CleanupExpiredLogsAsync(settings));
         }
 
         private async Task RunStepAsync(string stepName, Func<Task> step)
@@ -309,6 +313,23 @@ namespace Homewatch.Core.BackgroundServices
             if (deletedCount > 0)
             {
                 _logger.LogInformation("Deleted {Count} dismissed notifications older than {Retention}.", deletedCount, settings.DismissedNotificationRetention);
+            }
+        }
+
+        private async Task CleanupExpiredLogsAsync(SystemSettingsDto settings)
+        {
+            var retention = settings.LogRetention.ToTimeSpan();
+
+            if (retention == null)
+            {
+                return;
+            }
+
+            var deletedCount = await _logMessageRepository.DeleteLogMessagesOlderThanAsync(DateTime.UtcNow - retention.Value);
+
+            if (deletedCount > 0)
+            {
+                _logger.LogInformation("Deleted {Count} logs older than {Retention}.", deletedCount, settings.LogRetention);
             }
         }
 

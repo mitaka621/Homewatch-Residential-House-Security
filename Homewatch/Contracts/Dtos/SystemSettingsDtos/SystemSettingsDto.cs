@@ -17,6 +17,8 @@ namespace Homewatch.Contracts.Dtos.SystemSettingsDtos
 
         public RetentionPeriod DismissedNotificationRetention { get; set; } = SystemSettingsDefaults.DismissedNotificationRetention;
 
+        public RetentionPeriod LogRetention { get; set; } = SystemSettingsDefaults.LogRetention;
+
         public int ParallelCopiesPerShare { get; set; } = SystemSettingsDefaults.ParallelCopiesPerShare;
     }
 }

@@ -1,5 +1,6 @@
 using Homewatch.Contracts.Abstractions.Repositories;
 using Homewatch.Contracts.Dtos.SystemSettingsDtos;
+using Homewatch.Contracts.Models;
 using Homewatch.Infrastructure.Data;
 using Homewatch.Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -36,41 +37,72 @@ namespace Homewatch.Infrastructure.Repositories
                 SecurityMaxTemperatureC = settings.SecurityMaxTemperatureC,
                 SecurityMaxHumidityPercent = settings.SecurityMaxHumidityPercent,
                 DismissedNotificationRetention = settings.DismissedNotificationRetention,
+                LogRetention = settings.LogRetention,
                 ParallelCopiesPerShare = settings.ParallelCopiesPerShare
             };
         }
 
-        public async Task<bool> UpdateSystemSettingsAsync(SystemSettingsDto systemSettingsDto)
+        public async Task<bool> UpdateVideoRetentionSettingsAsync(VideoRetentionSettingsModel model)
+        {
+            return await UpdateAsync(settings =>
+            {
+                settings.EncodedVideoRetention = model.EncodedVideoRetention;
+                settings.CameraChunkRetention = model.CameraChunkRetention;
+            });
+        }
+
+        public async Task<bool> UpdateRemoteStorageSettingsAsync(RemoteStorageSettingsModel model)
+        {
+            return await UpdateAsync(settings =>
+            {
+                settings.ParallelCopiesPerShare = model.ParallelCopiesPerShare;
+            });
+        }
+
+        public async Task<bool> UpdateSecuritySettingsAsync(SecuritySettingsModel model)
+        {
+            return await UpdateAsync(settings =>
+            {
+                settings.SecurityMinFps = model.SecurityMinFps;
+                settings.SecurityMaxTemperatureC = model.SecurityMaxTemperatureC;
+                settings.SecurityMaxHumidityPercent = model.SecurityMaxHumidityPercent;
+            });
+        }
+
+        public async Task<bool> UpdateNotificationCleanupSettingsAsync(NotificationCleanupSettingsModel model)
+        {
+            return await UpdateAsync(settings =>
+            {
+                settings.DismissedNotificationRetention = model.DismissedNotificationRetention;
+            });
+        }
+
+        public async Task<bool> UpdateLogSettingsAsync(LogSettingsModel model)
+        {
+            return await UpdateAsync(settings =>
+            {
+                settings.LogRetention = model.LogRetention;
+            });
+        }
+
+        private async Task<bool> UpdateAsync(Action<SystemSettings> applyChanges)
         {
             await using var db = await _dbContextFactory.CreateDbContextAsync();
 
-            var updated = await db.SystemSettings
-                .Where(x => x.Id == HomewatchDBContext.SystemSettingsId)
-                .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(x => x.EncodedVideoRetention, systemSettingsDto.EncodedVideoRetention)
-                    .SetProperty(x => x.CameraChunkRetention, systemSettingsDto.CameraChunkRetention)
-                    .SetProperty(x => x.SecurityMinFps, systemSettingsDto.SecurityMinFps)
-                    .SetProperty(x => x.SecurityMaxTemperatureC, systemSettingsDto.SecurityMaxTemperatureC)
-                    .SetProperty(x => x.SecurityMaxHumidityPercent, systemSettingsDto.SecurityMaxHumidityPercent)
-                    .SetProperty(x => x.DismissedNotificationRetention, systemSettingsDto.DismissedNotificationRetention)
-                    .SetProperty(x => x.ParallelCopiesPerShare, systemSettingsDto.ParallelCopiesPerShare));
+            var settings = await db.SystemSettings.FirstOrDefaultAsync(x => x.Id == HomewatchDBContext.SystemSettingsId);
 
-            if (updated > 0)
+            if (settings == null)
+            {
+                settings = new SystemSettings { Id = HomewatchDBContext.SystemSettingsId };
+                db.SystemSettings.Add(settings);
+            }
+
+            applyChanges(settings);
+
+            if (!db.ChangeTracker.HasChanges())
             {
                 return true;
             }
-
-            db.SystemSettings.Add(new SystemSettings
-            {
-                Id = HomewatchDBContext.SystemSettingsId,
-                EncodedVideoRetention = systemSettingsDto.EncodedVideoRetention,
-                CameraChunkRetention = systemSettingsDto.CameraChunkRetention,
-                SecurityMinFps = systemSettingsDto.SecurityMinFps,
-                SecurityMaxTemperatureC = systemSettingsDto.SecurityMaxTemperatureC,
-                SecurityMaxHumidityPercent = systemSettingsDto.SecurityMaxHumidityPercent,
-                DismissedNotificationRetention = systemSettingsDto.DismissedNotificationRetention,
-                ParallelCopiesPerShare = systemSettingsDto.ParallelCopiesPerShare
-            });
 
             return await db.SaveChangesAsync() > 0;
         }

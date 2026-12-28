@@ -4,7 +4,6 @@
 @using Homewatch.Components.Features.Settings.Dialogs
 @using Homewatch.Contracts.Dtos.EmailNotificationDtos
 @using Homewatch.Contracts.Dtos.NotificationDtos
-@using Homewatch.Contracts.Dtos.SystemSettingsDtos
 @using Microsoft.AspNetCore.Authorization
 
 @attribute [Authorize(Roles = Roles.Admin)]
@@ -140,7 +139,7 @@
             <MudCardContent>
                 <MudSelect T="RetentionPeriod"
                            Label="Delete dismissed notifications after"
-                           @bind-Value="_systemSettings.DismissedNotificationRetention">
+                           @bind-Value="_cleanupSettings.DismissedNotificationRetention">
                     @foreach (var period in Enum.GetValues<RetentionPeriod>())
                     {
                         <MudSelectItem Value="@period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
@@ -209,7 +208,7 @@
 
 @code {
     private EmailNotificationSettingsModel _settings = new();
-    private SystemSettingsDto _systemSettings = new();
+    private NotificationCleanupSettingsModel _cleanupSettings = new();
     private string? _errorMessage;
     private bool _isSaving;
     private bool _isSendingTestEmail;
@@ -279,7 +278,7 @@
     protected override async Task OnInitializedAsync()
     {
         _settings = await _emailNotificationService.GetSettingsAsync();
-        _systemSettings = await _systemSettingsService.GetSystemSettingsAsync();
+        _cleanupSettings.DismissedNotificationRetention = (await _systemSettingsService.GetSystemSettingsAsync()).DismissedNotificationRetention;
     }
 
     private async Task OpenInstructionsAsync()
@@ -376,12 +375,8 @@
 
         try
         {
-            var latestSystemSettings = await _systemSettingsService.GetSystemSettingsAsync();
-            latestSystemSettings.DismissedNotificationRetention = _systemSettings.DismissedNotificationRetention;
-
-            if (await _systemSettingsService.UpdateSystemSettingsAsync(latestSystemSettings))
+            if (await _systemSettingsService.UpdateNotificationCleanupSettingsAsync(_cleanupSettings))
             {
-                _systemSettings = latestSystemSettings;
                 _snackbar.Add("Notification cleanup settings saved.", Severity.Success);
             }
             else

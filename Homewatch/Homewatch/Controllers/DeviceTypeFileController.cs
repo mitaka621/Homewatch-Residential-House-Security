@@ -5,25 +5,40 @@ using Microsoft.AspNetCore.StaticFiles;
 
 namespace Homewatch.Controllers
 {
-    [Route("api/[controller]")]
+    [Route("api")]
     [ApiController]
     [Authorize]
-    public abstract class DeviceTypeFileController : ControllerBase
+    public class DeviceTypeFileController : ControllerBase
     {
         private const string _unknownContentType = "application/octet-stream";
 
-        private readonly IDeviceTypeFileStorageService _fileStorageService;
+        private readonly IDeviceTypeIconStorageService _iconStorageService;
+        private readonly IDeviceTypeVideoStorageService _videoStorageService;
         private readonly FileExtensionContentTypeProvider _contentTypeProvider = new();
 
-        protected DeviceTypeFileController(IDeviceTypeFileStorageService fileStorageService)
+        public DeviceTypeFileController(
+            IDeviceTypeIconStorageService iconStorageService,
+            IDeviceTypeVideoStorageService videoStorageService)
         {
-            _fileStorageService = fileStorageService;
+            _iconStorageService = iconStorageService;
+            _videoStorageService = videoStorageService;
         }
 
-        [HttpGet("{fileName}")]
-        public IActionResult Get(string fileName)
+        [HttpGet("DeviceTypeIcon/{fileName}")]
+        public IActionResult GetIcon(string fileName)
         {
-            var fullPath = _fileStorageService.ResolvePath(fileName);
+            return GetFile(_iconStorageService, fileName);
+        }
+
+        [HttpGet("DeviceTypeVideo/{fileName}")]
+        public IActionResult GetVideo(string fileName)
+        {
+            return GetFile(_videoStorageService, fileName);
+        }
+
+        private IActionResult GetFile(IDeviceTypeFileStorageService fileStorageService, string fileName)
+        {
+            var fullPath = fileStorageService.ResolvePath(fileName);
             if (fullPath is null || !System.IO.File.Exists(fullPath))
             {
                 return NotFound();

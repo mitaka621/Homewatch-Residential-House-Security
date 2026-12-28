@@ -56,44 +56,12 @@ namespace Homewatch.Core.Services.SystemServices
 
         public async Task PushNotificationToAllUsersAsync(CreateNotificationDto notification)
         {
-            var relativeRedirectUrl = RelativeRedirectUrlValidator.Normalize(notification.RelativeRedirectUrl);
+            await PushNotificationAsync(notification, await _userRepository.GetAllActiveUserIdsAsync());
+        }
 
-            var notificationDto = new NotificationDto()
-            {
-                Name = notification.Name,
-                Description = notification.Description,
-                DateCreatedUTC = DateTime.UtcNow,
-                Icon = notification.Icon,
-                IconColor = notification.IconColor,
-                NotificationType = notification.NotificationType,
-                RelativeRedirectUrl = relativeRedirectUrl,
-                TopicIdentifier = GenerateNotificationTopic(notification.Name, notification.Description, relativeRedirectUrl)
-            };
-
-            var usersWithAlreadyActiveNotification = notification.IsUnique
-                ? await _userNotificationRepository.GetUsersWithActiveNotificationByTopicAsync(notificationDto.TopicIdentifier)
-                : [];
-
-            var allActiveUsers = await _userRepository.GetAllActiveUserIdsAsync();
-
-            var usersToSendNotificationTo = allActiveUsers.Except(usersWithAlreadyActiveNotification).ToList();
-
-            if (usersToSendNotificationTo.Count == 0)
-            {
-                return;
-            }
-
-            await _notificationRepository.CreateNotificationForUsersAsync(notificationDto, usersToSendNotificationTo);
-
-            NotifyNotificationsChanged(new NotificationsChangedDto
-            {
-                UserIds = usersToSendNotificationTo,
-                NotificationType = notificationDto.NotificationType,
-                IsNewNotification = true,
-                Notification = notificationDto
-            });
-
-            _ = _emailNotificationService.SendNotificationAsync(notificationDto, usersToSendNotificationTo);
+        public async Task PushNotificationToUsersInRoleAsync(CreateNotificationDto notification, string roleName)
+        {
+            await PushNotificationAsync(notification, await _userRepository.GetActiveUserIdsInRoleAsync(roleName));
         }
 
         public async Task DismissAllNotificationsOnTopicAsync(CreateNotificationDto notificationToDismiss)
@@ -153,6 +121,46 @@ namespace Homewatch.Core.Services.SystemServices
             }
         }
 
+        private async Task PushNotificationAsync(CreateNotificationDto notification, List<Guid> userIds)
+        {
+            var relativeRedirectUrl = RelativeRedirectUrlValidator.Normalize(notification.RelativeRedirectUrl);
+
+            var notificationDto = new NotificationDto()
+            {
+                Name = notification.Name,
+                Description = notification.Description,
+                DateCreatedUTC = DateTime.UtcNow,
+                Icon = notification.Icon,
+                IconColor = notification.IconColor,
+                NotificationType = notification.NotificationType,
+                RelativeRedirectUrl = relativeRedirectUrl,
+                TopicIdentifier = GenerateNotificationTopic(notification.Name, notification.Description, relativeRedirectUrl)
+            };
+
+            var usersWithAlreadyActiveNotification = notification.IsUnique
+                ? await _userNotificationRepository.GetUsersWithActiveNotificationByTopicAsync(notificationDto.TopicIdentifier)
+                : [];
+
+            var usersToSendNotificationTo = userIds.Except(usersWithAlreadyActiveNotification).ToList();
+
+            if (usersToSendNotificationTo.Count == 0)
+            {
+                return;
+            }
+
+            await _notificationRepository.CreateNotificationForUsersAsync(notificationDto, usersToSendNotificationTo);
+
+            NotifyNotificationsChanged(new NotificationsChangedDto
+            {
+                UserIds = usersToSendNotificationTo,
+                NotificationType = notificationDto.NotificationType,
+                IsNewNotification = true,
+                Notification = notificationDto
+            });
+
+            _ = _emailNotificationService.SendNotificationAsync(notificationDto, usersToSendNotificationTo);
+        }
+
         private void NotifyDismissed(NotificationType notificationType, params List<Guid> userIds)
         {
             NotifyNotificationsChanged(new NotificationsChangedDto
@@ -165,7 +173,9 @@ namespace Homewatch.Core.Services.SystemServices
 
         private byte[] GenerateNotificationTopic(string name, string description, string? relativeRedirectUrl)
         {
-            return $"{name}{description}{relativeRedirectUrl}".ToHash();
+            var redirectPath = relativeRedirectUrl?.Split('?')[0];
+
+            return $"{name}{description}{redirectPath}".ToHash();
         }
     }
 }

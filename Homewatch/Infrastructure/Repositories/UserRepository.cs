@@ -151,6 +151,17 @@ namespace Homewatch.Infrastructure.Repositories
                 .ToListAsync();
         }
 
+        public async Task<List<Guid>> GetActiveUserIdsInRoleAsync(string roleName)
+        {
+            await using var context = await _dbContextFactory.CreateDbContextAsync();
+
+            return await context.Users
+                .AsNoTracking()
+                .Where(x => !x.IsFirstTimeSetup && x.UserRoles.Any(y => y.Role.Name == roleName))
+                .Select(x => x.Id)
+                .ToListAsync();
+        }
+
         public async Task<List<string>> GetEmailsByUserIdsAsync(List<Guid> userIds)
         {
             await using var context = await _dbContextFactory.CreateDbContextAsync();

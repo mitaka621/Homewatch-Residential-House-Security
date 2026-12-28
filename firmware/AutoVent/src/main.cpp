@@ -1,3 +1,5 @@
+#include "alarm_command.h"
+#include "buzzer.h"
 #include "config.h"
 #include "device_command.h"
 #include "vent_state.h"
@@ -194,12 +196,34 @@ static void ApplyNewConfig(const uint8_t *json, size_t len)
   ApplyFanState(running);
 }
 
+static void RunAlarmCommand(AlarmCommand command)
+{
+  switch (command)
+  {
+  case AlarmCommand::TriggerSecurityAlarm:
+    buzzer::setActive(true);
+    break;
+  case AlarmCommand::ResetSecurityAlarm:
+    buzzer::setActive(false);
+    break;
+  default:
+    DEBUG_PRINT(String("Command: ignored device specific code ") + (int)command);
+    break;
+  }
+}
+
 static void HandleCommand(DeviceCommand command, const uint8_t *payload, size_t payloadLen)
 {
   switch (command)
   {
   case DeviceCommand::SaveNewConfig:
     ApplyNewConfig(payload, payloadLen);
+    break;
+  case DeviceCommand::RunDeviceSpecificCommand:
+    if (payloadLen > 0)
+    {
+      RunAlarmCommand((AlarmCommand)payload[0]);
+    }
     break;
   default:
     DEBUG_PRINT(String("Command: ignored code ") + (int)command);
@@ -422,6 +446,7 @@ static void DoLocal()
 
 void setup()
 {
+  buzzer::begin();
   pinMode(RESET_BUTTON_PIN, INPUT_PULLUP);
 
   if (DEBUG_ON)

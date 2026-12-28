@@ -1,0 +1,404 @@
+@attribute [Route(AppRoutes.LogEvents)]
+@rendermode InteractiveServer
+@implements IDisposable
+
+@using Homewatch.Components.Features.LogEvents.Components
+@using Homewatch.Components.Features.LogEvents.Dialogs
+@using Homewatch.Contracts.Dtos.LogEventDtos
+
+@attribute [Authorize(Roles = Roles.Admin)]
+
+@inject ILogEventBroadcaster _logEventBroadcaster
+@inject ILogEventService _logEventService
+@inject IUserTimeZoneService _userTimeZoneService
+@inject NavigationManager _navigationManager
+@inject IDialogService _dialogService
+@inject ISnackbar _snackbar
+@inject ILogger<LogEvents> _logger
+
+<PageTitle>Log Events - Homewatch</PageTitle>
+
+<div class="log-events-page">
+    <div class="log-events-header">
+        <MudText Typo="Typo.h3" Color="Color.Primary">
+            <MudIcon Icon="@Icons.Material.Filled.Terminal" Class="mr-3 icon-to-hide-on-mobile" />
+            Log Events
+        </MudText>
+        <div class="log-events-filters">
+            <MudAutocomplete T="string"
+                             @bind-Value="_category"
+                             @bind-Value:after="ApplySelectedFilterAsync"
+                             SearchFunc="SearchCategoriesAsync"
+                             ToStringFunc="GetComponentName"
+                             MinCharacters="0"
+                             MaxItems="null"
+                             Strict="false"
+                             RelativeWidth="DropdownWidth.Adaptive"
+                             ResetValueOnEmptyText="true"
+                             Clearable="true"
+                             Placeholder="Search class"
+                             Adornment="Adornment.Start"
+                             AdornmentIcon="@Icons.Material.Filled.Search"
+                             Variant="Variant.Outlined"
+                             Margin="Margin.Dense"
+                             aria-label="Class">
+                <ItemTemplate Context="category">
+                    <MudText Typo="Typo.body2">@GetComponentName(category)</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@category</MudText>
+                </ItemTemplate>
+                <NoItemsTemplate>
+                    <MudText Typo="Typo.body2" Class="px-4 py-1">No matching class</MudText>
+                </NoItemsTemplate>
+            </MudAutocomplete>
+            <MudSelect T="LogLevel?"
+                       @bind-Value="_minimumLogLevel"
+                       @bind-Value:after="ApplySelectedFilterAsync"
+                       ToStringFunc="GetLogLevelName"
+                       Variant="Variant.Outlined"
+                       Margin="Margin.Dense"
+                       Dense="true"
+                       aria-label="Level">
+                <MudSelectItem T="LogLevel?" Value="null">@GetLogLevelName(null)</MudSelectItem>
+                @foreach (var logLevel in _logLevels)
+                {
+                    <MudSelectItem T="LogLevel?" Value="logLevel">@GetLogLevelName(logLevel)</MudSelectItem>
+                }
+            </MudSelect>
+            <ChartTimeRangeSelector InitialPeriod="null"
+                                    EmptyRangeName="Live"
+                                    TimeRange="_timeRange"
+                                    IsDisabled="_isLoadingHistory"
+                                    OnTimeRangeChanged="SelectTimeRangeAsync" />
+        </div>
+        <div class="log-events-settings">
+            <MudTooltip Text="Log Retention Settings">
+                <MudIconButton Icon="@Icons.Material.Filled.Settings"
+                               Color="Color.Primary"
+                               OnClick="OpenSettingsDialogAsync"
+                               aria-label="Log Retention Settings" />
+            </MudTooltip>
+        </div>
+    </div>
+
+    @if (_timeRange != null)
+    {
+        <div class="log-events-history-bar">
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Primary"
+                       Size="Size.Small"
+                       StartIcon="@Icons.Material.Filled.PlayArrow"
+                       OnClick="SelectLive">
+                Back to live
+            </MudButton>
+        </div>
+    }
+
+    <div class="log-events-console" @key="_timeRange" role="log" tabindex="0" aria-label="Log events">
+        @if (_isLoadingHistory)
+        {
+            <div class="log-events-message">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+            </div>
+        }
+        else
+        {
+            var visibleEvents = GetVisibleEvents();
+
+            @if (visibleEvents.Count == 0)
+            {
+                <div class="log-events-message">
+                    @(_timeRange == null ? "Waiting for new log events..." : "No log events for this period")
+                </div>
+            }
+
+            <div class="log-events-lines">
+                @foreach (var logEvent in visibleEvents)
+                {
+                    <LogEventLine @key="logEvent" LogEvent="logEvent" OnCategorySelected="SelectCategoryAsync" />
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private const int _maximumEventCount = 1000;
+    private const int _minimumPreviousEventCount = 50;
+
+    private static readonly LogLevel[] _logLevels =
+    [
+        LogLevel.Information,
+        LogLevel.Warning,
+        LogLevel.Error,
+        LogLevel.Critical
+    ];
+
+    private readonly CancellationTokenSource _cancellationTokenSource = new();
+    private readonly List<LogEventDto> _liveEvents = new();
+
+    private List<LogEventDto> _historyEvents = new();
+    private List<string>? _storedCategories;
+    private TimeRange? _timeRange;
+    private string? _category;
+    private LogLevel? _minimumLogLevel;
+    private bool _isLoadingHistory;
+    private int _loadNumber;
+    private bool _isUserTimeZoneKnown;
+    private (DateTime? StartUtc, DateTime? EndUtc, string? Category, string? LogLevelName) _appliedParameters;
+
+    [SupplyParameterFromQuery]
+    public DateTime? StartUtc { get; set; }
+
+    [SupplyParameterFromQuery]
+    public DateTime? EndUtc { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Category { get; set; }
+
+    [SupplyParameterFromQuery(Name = "logLevel")]
+    public string? LogLevelName { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_isUserTimeZoneKnown)
+        {
+            await ApplyParametersAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await _userTimeZoneService.EnsureInitializedAsync();
+
+        _isUserTimeZoneKnown = true;
+
+        await ApplyParametersAsync();
+        StateHasChanged();
+
+        await ReadLiveEventsAsync();
+    }
+
+    private async Task ApplyParametersAsync()
+    {
+        var parameters = (StartUtc, EndUtc, Category, LogLevelName);
+
+        if (parameters == _appliedParameters)
+        {
+            return;
+        }
+
+        _appliedParameters = parameters;
+        _category = Category;
+        _minimumLogLevel = Enum.TryParse<LogLevel>(LogLevelName, ignoreCase: true, out var logLevel) ? logLevel : null;
+
+        if (StartUtc == null || EndUtc == null)
+        {
+            ShowLive();
+
+            return;
+        }
+
+        var startUtc = StartUtc.Value.ToUniversalTime();
+        var endUtc = EndUtc.Value.ToUniversalTime();
+        var name = TimeRange.GetCustomName(_userTimeZoneService.ToLocal(startUtc), _userTimeZoneService.ToLocal(endUtc), endsNow: false);
+
+        await ShowHistoryAsync(new TimeRange(startUtc, endUtc, EndsNow: false, IsCustom: true, name));
+    }
+
+    private void ClearParameters()
+    {
+        if (_appliedParameters == default)
+        {
+            return;
+        }
+
+        _appliedParameters = default;
+        _navigationManager.NavigateTo(AppRoutes.LogEvents, replace: true);
+    }
+
+    private async Task ApplySelectedFilterAsync()
+    {
+        ClearParameters();
+
+        await ReloadHistoryAsync();
+    }
+
+    private async Task SelectCategoryAsync(string category)
+    {
+        _category = category;
+
+        await ApplySelectedFilterAsync();
+    }
+
+    private async Task SelectTimeRangeAsync(TimeRange timeRange)
+    {
+        ClearParameters();
+
+        await ShowHistoryAsync(timeRange);
+    }
+
+    private void SelectLive()
+    {
+        ClearParameters();
+        ShowLive();
+    }
+
+    private async Task ReadLiveEventsAsync()
+    {
+        var arePreviousEventsLoaded = false;
+
+        try
+        {
+            await foreach (var batch in _logEventBroadcaster.SubscribeAsync(_cancellationTokenSource.Token))
+            {
+                _liveEvents.AddRange(batch);
+
+                if (!arePreviousEventsLoaded)
+                {
+                    arePreviousEventsLoaded = true;
+                    await LoadStoredEventsAsync(_minimumPreviousEventCount - batch.Count);
+                }
+
+                if (_liveEvents.Count > _maximumEventCount)
+                {
+                    _liveEvents.RemoveRange(0, _liveEvents.Count - _maximumEventCount);
+                }
+
+                if (_timeRange == null)
+                {
+                    StateHasChanged();
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task LoadStoredEventsAsync(int count)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var storedEvents = await _logEventService.GetLatestLogEventsAsync(DateTime.MinValue, _logEventBroadcaster.StartedUtc, null, null, count);
+
+            storedEvents.Reverse();
+            _liveEvents.InsertRange(0, storedEvents);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to load the previous log events.");
+        }
+    }
+
+    private async Task ShowHistoryAsync(TimeRange timeRange)
+    {
+        _timeRange = timeRange;
+
+        await ReloadHistoryAsync();
+    }
+
+    private void ShowLive()
+    {
+        _timeRange = null;
+        _historyEvents = new();
+        _isLoadingHistory = false;
+        _loadNumber++;
+    }
+
+    private async Task ReloadHistoryAsync()
+    {
+        if (_timeRange == null)
+        {
+            return;
+        }
+
+        var loadNumber = ++_loadNumber;
+        var loadedEvents = new List<LogEventDto>();
+
+        _isLoadingHistory = true;
+
+        try
+        {
+            loadedEvents = await _logEventService.GetLatestLogEventsAsync(_timeRange.StartUtc, _timeRange.EndUtc, _category, _minimumLogLevel, _maximumEventCount);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Failed to load the log events history.");
+            _snackbar.Add("Failed to load the log events.", Severity.Error);
+        }
+
+        if (loadNumber != _loadNumber)
+        {
+            return;
+        }
+
+        loadedEvents.Reverse();
+        _historyEvents = loadedEvents;
+        _isLoadingHistory = false;
+    }
+
+    private async Task<IEnumerable<string>> SearchCategoriesAsync(string? searchText, CancellationToken cancellationToken)
+    {
+        var searchTerm = searchText?.Trim() ?? string.Empty;
+
+        _storedCategories ??= await _logEventService.GetCategoriesAsync();
+
+        return _liveEvents
+            .Select(x => x.Category)
+            .Union(_storedCategories)
+            .Where(x => GetComponentName(x).Contains(searchTerm, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(x => GetComponentName(x).StartsWith(searchTerm, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(GetComponentName)
+            .ToList();
+    }
+
+    private async Task OpenSettingsDialogAsync()
+    {
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        };
+
+        await _dialogService.ShowAsync<LogSettingsDialog>("Log Retention Settings", options);
+    }
+
+    private List<LogEventDto> GetVisibleEvents()
+    {
+        if (_timeRange != null)
+        {
+            return _historyEvents;
+        }
+
+        return _liveEvents
+            .Where(x => (_category == null || x.Category == _category) && (_minimumLogLevel == null || x.LogLevel >= _minimumLogLevel))
+            .ToList();
+    }
+
+    private string GetComponentName(string? category)
+    {
+        return category == null ? string.Empty : LogCategoryUtilities.GetComponentName(category);
+    }
+
+    private string GetLogLevelName(LogLevel? logLevel)
+    {
+        return logLevel?.ToString() ?? "All levels";
+    }
+
+    public void Dispose()
+    {
+        _cancellationTokenSource.Cancel();
+        _cancellationTokenSource.Dispose();
+    }
+}

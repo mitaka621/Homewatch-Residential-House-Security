@@ -5,6 +5,8 @@ using Homewatch.Contracts.Abstractions.UnitOfWork;
 using Homewatch.Contracts.Constants;
 using Homewatch.Core.BackgroundServices;
 using Homewatch.Core.LoggerProviders.DatabaseLogger;
+using Homewatch.Core.LoggerProviders.NotificationLogger;
+using Homewatch.Core.LoggerProviders.WebInterfaceLogger;
 using Homewatch.Core.Services.Devices;
 using Homewatch.Core.Services.DeviceSessionHandlers;
 using Homewatch.Core.Services.Provisioning;
@@ -24,6 +26,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor.Services;
 using MudExtensions.Services;
@@ -118,6 +121,8 @@ namespace Homewatch.Extensions
             services.AddSingleton<INotificationRepository, NotificationRepository>();
             services.AddSingleton<IEmailNotificationSettingsRepository, EmailNotificationSettingsRepository>();
             services.AddSingleton<IEmailNotificationService, GmailNotificationService>();
+            services.AddSingleton<ILogMessageRepository, LogMessageRepository>();
+            services.AddSingleton<ILogEventService, LogEventService>();
 
             services.AddSingleton<VideoExportEncoderService>();
             services.AddSingleton<IVideoExportCanceller>(sp => sp.GetRequiredService<VideoExportEncoderService>());
@@ -325,7 +330,30 @@ namespace Homewatch.Extensions
             logging.Services.TryAddEnumerable(
                 ServiceDescriptor.Singleton<ILoggerProvider, DatabaseLoggerProvider>());
             logging.Services.AddHostedService<LoggerDatabaseWriterService>();
-            logging.AddFilter<DatabaseLoggerProvider>(level => level >= LogLevel.Warning);
+            logging.AddFilter<DatabaseLoggerProvider>((category, level) => level >= LogCategoryUtilities.GetMinimumStoredLogLevel(category));
+
+            return logging;
+        }
+
+        public static ILoggingBuilder AddWebInterfaceLogging(this ILoggingBuilder logging)
+        {
+            logging.Services.TryAddSingleton<LogEventBroadcaster>();
+            logging.Services.TryAddSingleton<ILogEventBroadcaster>(sp => sp.GetRequiredService<LogEventBroadcaster>());
+            logging.Services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<ILoggerProvider, WebInterfaceLoggerProvider>());
+            logging.AddFilter<WebInterfaceLoggerProvider>(level => level >= LogLevel.Information);
+            logging.AddFilter<WebInterfaceLoggerProvider>(DbLoggerCategory.Database.Command.Name, LogLevel.Warning);
+
+            return logging;
+        }
+
+        public static ILoggingBuilder AddNotificationLogging(this ILoggingBuilder logging)
+        {
+            logging.Services.TryAddSingleton<NotificationLogQueue>();
+            logging.Services.TryAddEnumerable(
+                ServiceDescriptor.Singleton<ILoggerProvider, NotificationLoggerProvider>());
+            logging.Services.AddHostedService<LoggerNotificationWriterService>();
+            logging.AddFilter<NotificationLoggerProvider>(level => level >= LogLevel.Error);
 
             return logging;
         }

@@ -2,7 +2,6 @@
 @rendermode InteractiveServer
 
 @using Homewatch.Contracts.Constants
-@using Homewatch.Contracts.Dtos.SystemSettingsDtos
 @using Microsoft.AspNetCore.Authorization
 
 @attribute [Authorize(Roles = Roles.Admin)]
@@ -68,12 +67,19 @@
 </MudContainer>
 
 @code {
-    private SystemSettingsDto _settings = new();
+    private SecuritySettingsModel _settings = new();
     private bool _isSaving = false;
 
     protected override async Task OnInitializedAsync()
     {
-        _settings = await _systemSettingsService.GetSystemSettingsAsync();
+        var systemSettings = await _systemSettingsService.GetSystemSettingsAsync();
+
+        _settings = new SecuritySettingsModel
+        {
+            SecurityMinFps = systemSettings.SecurityMinFps,
+            SecurityMaxTemperatureC = systemSettings.SecurityMaxTemperatureC,
+            SecurityMaxHumidityPercent = systemSettings.SecurityMaxHumidityPercent
+        };
     }
 
     private async Task SaveAsync()
@@ -87,7 +93,7 @@
 
         try
         {
-            var success = await _systemSettingsService.UpdateSystemSettingsAsync(_settings);
+            var success = await _systemSettingsService.UpdateSecuritySettingsAsync(_settings);
 
             if (success)
             {

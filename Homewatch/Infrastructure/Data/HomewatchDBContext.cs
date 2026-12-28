@@ -76,6 +76,7 @@ namespace Homewatch.Infrastructure.Data
                     EncodedVideoRetention = Contracts.Constants.SystemSettingsDefaults.EncodedVideoRetention,
                     CameraChunkRetention = Contracts.Constants.SystemSettingsDefaults.CameraChunkRetention,
                     DismissedNotificationRetention = Contracts.Constants.SystemSettingsDefaults.DismissedNotificationRetention,
+                    LogRetention = Contracts.Constants.SystemSettingsDefaults.LogRetention,
                     ParallelCopiesPerShare = Contracts.Constants.SystemSettingsDefaults.ParallelCopiesPerShare
                 });
 

@@ -5,7 +5,6 @@
 @using Homewatch.Components.Features.Settings.Components
 @using Homewatch.Contracts.Constants
 @using Homewatch.Contracts.Dtos.RemoteStorageDtos
-@using Homewatch.Contracts.Dtos.SystemSettingsDtos
 @using Microsoft.AspNetCore.Authorization
 @using System.Net
 
@@ -54,7 +53,7 @@
                 <MudStack Spacing="3">
                     <MudNumericField T="int"
                                      HideSpinButtons="true"
-                                     Value="_settings.ParallelCopiesPerShare"
+                                     Value="_remoteStorageSettings.ParallelCopiesPerShare"
                                      ValueChanged="OnParallelCopiesPerShareChangedAsync"
                                      Immediate="true"
                                      Label="Parallel copies per share"
@@ -227,7 +226,7 @@
                     <MudStack Spacing="4">
                         <MudSelect T="RetentionPeriod"
                                    Label="Encoded videos expire after"
-                                   @bind-Value="_settings.EncodedVideoRetention"
+                                   @bind-Value="_retentionSettings.EncodedVideoRetention"
                                    HelperText="Exported MP4 videos are removed from disk after this period.">
                             @foreach (var period in Enum.GetValues<RetentionPeriod>())
                             {
@@ -237,7 +236,7 @@
 
                         <MudSelect T="RetentionPeriod"
                                    Label="Camera chunks removal"
-                                   @bind-Value="_settings.CameraChunkRetention"
+                                   @bind-Value="_retentionSettings.CameraChunkRetention"
                                    HelperText="Recorded camera footage chunks and their metadata are deleted after this period.">
                             @foreach (var period in Enum.GetValues<RetentionPeriod>())
                             {
@@ -269,7 +268,8 @@
 </MudStack>
 
 @code {
-    private SystemSettingsDto _settings = new();
+    private VideoRetentionSettingsModel _retentionSettings = new();
+    private RemoteStorageSettingsModel _remoteStorageSettings = new();
     private List<RemoteStorageTargetModel> _targets = new();
     private bool _isSaving = false;
     private bool _isSavingRemoteStorage = false;
@@ -290,7 +290,15 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _settings = await _systemSettingsService.GetSystemSettingsAsync();
+        var systemSettings = await _systemSettingsService.GetSystemSettingsAsync();
+
+        _retentionSettings = new VideoRetentionSettingsModel
+        {
+            EncodedVideoRetention = systemSettings.EncodedVideoRetention,
+            CameraChunkRetention = systemSettings.CameraChunkRetention
+        };
+        _remoteStorageSettings.ParallelCopiesPerShare = systemSettings.ParallelCopiesPerShare;
+
         _targets = await _remoteStorageService.GetTargetsAsync();
         _cameraNames = (await _deviceService.GetAllCameraNameAndIdAsync()).ToDictionary(x => x.Id, x => x.Name);
 
@@ -352,7 +360,7 @@
 
     private async Task OnParallelCopiesPerShareChangedAsync(int parallelCopiesPerShare)
     {
-        _settings.ParallelCopiesPerShare = Math.Clamp(parallelCopiesPerShare, _minimumParallelCopies, _maximumParallelCopies);
+        _remoteStorageSettings.ParallelCopiesPerShare = Math.Clamp(parallelCopiesPerShare, _minimumParallelCopies, _maximumParallelCopies);
 
         _parallelCopiesSaveDelayCancellationTokenSource?.Cancel();
         _parallelCopiesSaveDelayCancellationTokenSource?.Dispose();
@@ -377,16 +385,14 @@
             return;
         }
 
-        var latestSettings = await _systemSettingsService.GetSystemSettingsAsync();
+        var savedSettings = await _systemSettingsService.GetSystemSettingsAsync();
 
-        if (latestSettings.ParallelCopiesPerShare == _settings.ParallelCopiesPerShare)
+        if (savedSettings.ParallelCopiesPerShare == _remoteStorageSettings.ParallelCopiesPerShare)
         {
             return;
         }
 
-        latestSettings.ParallelCopiesPerShare = _settings.ParallelCopiesPerShare;
-
-        if (!await _systemSettingsService.UpdateSystemSettingsAsync(latestSettings))
+        if (!await _systemSettingsService.UpdateRemoteStorageSettingsAsync(_remoteStorageSettings))
         {
             _snackbar.Add("Failed to save parallel copies.", Severity.Error);
 
@@ -394,7 +400,7 @@
         }
 
         _remoteStorageSyncController.RequestRefresh();
-        _snackbar.Add($"Parallel copies per share set to {_settings.ParallelCopiesPerShare}.", Severity.Success);
+        _snackbar.Add($"Parallel copies per share set to {_remoteStorageSettings.ParallelCopiesPerShare}.", Severity.Success);
     }
 
     private (Severity Severity, string Message)? GetSyncAlert(RemoteStorageSyncStatusDto syncStatus)
@@ -605,7 +611,7 @@
 
         try
         {
-            var success = await _systemSettingsService.UpdateSystemSettingsAsync(_settings);
+            var success = await _systemSettingsService.UpdateVideoRetentionSettingsAsync(_retentionSettings);
 
             if (success)
             {

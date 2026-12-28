@@ -1,5 +1,6 @@
 using Homewatch.Contracts.Abstractions.Repositories;
 using Homewatch.Contracts.Abstractions.Services;
+using Homewatch.Contracts.Constants;
 using Homewatch.Contracts.Dtos.RemoteStorageDtos;
 using Homewatch.Contracts.Dtos.VideoChunkDtos;
 using Homewatch.Contracts.Enums;
@@ -180,6 +181,7 @@ namespace Homewatch.Core.BackgroundServices
 
                     File.Move(filename, newFileName);
                     _logger.LogInformation(
+                        LogEventIds.NotStoredInDatabase,
                         "Renamed video chunk {OldFileName} -> {NewFileName}",
                         filename,
                         newFileName);

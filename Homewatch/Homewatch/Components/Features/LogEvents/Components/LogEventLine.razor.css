@@ -1,0 +1,115 @@
+.log-event {
+    --log-event-indent: calc(25ch + 8px);
+    padding: 2px 48px 2px calc(16px + var(--log-event-indent));
+    text-indent: calc(-1 * var(--log-event-indent));
+}
+
+.log-event:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.log-event ::deep .log-event-tooltip {
+    display: inline;
+}
+
+.log-event ::deep .mud-popover-cascading-value {
+    display: none;
+}
+
+.log-event ::deep .log-event-copy {
+    float: right;
+    position: sticky;
+    top: 0;
+    height: 0;
+    margin-right: -40px;
+    color: #ffffff;
+    text-indent: 0;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.log-event ::deep .log-event-copy .mud-icon-button {
+    margin-top: -2px;
+}
+
+.log-event-time {
+    color: #8a8a8a;
+}
+
+.log-event-level {
+    padding: 0 4px;
+}
+
+.log-event ::deep .log-event-component .mud-chip-content {
+    display: inline;
+}
+
+.log-event ::deep .log-event-component {
+    display: inline-block;
+    height: auto;
+    margin: 0 4px 0 0;
+    padding: 0 7px;
+    border-color: color-mix(in srgb, currentColor 60%, transparent);
+    border-radius: 6px !important;
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    color: inherit;
+    cursor: pointer;
+    font-size: inherit;
+    font-weight: 700;
+    letter-spacing: inherit;
+    line-height: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    text-indent: 0;
+    text-transform: none;
+    vertical-align: baseline;
+    white-space: normal;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.log-event ::deep .log-event-component.mud-clickable:hover {
+    border-color: currentColor;
+    background: color-mix(in srgb, currentColor 32%, transparent);
+}
+
+.log-event-text {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+div.log-event-text {
+    text-indent: 0;
+}
+
+.log-event.information {
+    color: #3fc13a;
+}
+
+.log-event.warning {
+    color: #f9f1a5;
+}
+
+.log-event.error {
+    color: #ff6b78;
+}
+
+.log-event.error .log-event-level {
+    background: #c50f1f;
+    color: #0c0c0c;
+}
+
+.log-event.critical {
+    color: #ffffff;
+}
+
+.log-event.critical .log-event-level,
+.log-event.critical .log-event-text {
+    background: #c50f1f;
+}
+
+@media (max-width: 767px) {
+    .log-event {
+        --log-event-indent: 0px;
+    }
+}

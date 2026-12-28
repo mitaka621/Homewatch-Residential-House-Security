@@ -43,6 +43,9 @@
 #define DOOR_CLOSE_MAX_SPEED 250
 #define DOOR_CLOSE_ACCELERATION 100
 
+// Drives the base of a 2N2222 through 1 kiloohm, high turns the buzzer on.
+#define BUZZER_PIN 23
+
 #define NVS_NAMESPACE "settings"
 
 #define WIFI_CONNECT_TIMEOUT_MS 20000

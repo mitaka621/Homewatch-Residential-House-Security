@@ -82,6 +82,19 @@
     [Parameter]
     public EventCallback<TimeRange?> OnTimeRangeChanged { get; set; }
 
+    protected override void OnInitialized()
+    {
+        if (IsInline || TimeRange != null)
+        {
+            return;
+        }
+
+        var now = GetUserNow();
+
+        _startTime = new TimeSpan(now.Hour, now.Minute, 0);
+        _endTime = _startTime;
+    }
+
     protected override void OnParametersSet()
     {
         var hasUnappliedChanges = !IsInline && _shownTimeRange != null;
@@ -177,7 +190,7 @@
             _userTimeZoneService.ToUtc(end.Value),
             endsNow,
             IsCustom: true,
-            GetCustomRangeName(start.Value, end.Value, endsNow)));
+            TimeRange.GetCustomName(start.Value, end.Value, endsNow)));
     }
 
     private void ShowRangeInPickers(TimeRange timeRange)
@@ -213,17 +226,5 @@
     private DateTime GetUserNow()
     {
         return _userTimeZoneService.ToLocal(DateTime.UtcNow);
-    }
-
-    private string GetCustomRangeName(DateTime start, DateTime end, bool endsNow)
-    {
-        if (endsNow)
-        {
-            return $"{start:MMM d, HH:mm} – now";
-        }
-
-        return start.Date == end.Date
-            ? $"{start:MMM d, HH:mm} – {end:HH:mm}"
-            : $"{start:MMM d} – {end:MMM d}";
     }
 }

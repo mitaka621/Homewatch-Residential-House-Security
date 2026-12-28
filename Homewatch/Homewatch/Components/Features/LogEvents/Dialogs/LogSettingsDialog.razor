@@ -1,0 +1,75 @@
+@inject ISystemSettingsService _systemSettingsService
+@inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@inject ISnackbar _snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudSelect T="RetentionPeriod"
+                   Label="Delete logs after"
+                   Variant="Variant.Outlined"
+                   @bind-Value="_settings.LogRetention"
+                   Disabled="_isLoading || _isSaving">
+            @foreach (var period in Enum.GetValues<RetentionPeriod>())
+            {
+                <MudSelectItem Value="@period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
+            }
+        </MudSelect>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_isSaving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_isLoading || _isSaving">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    public IMudDialogInstance? MudDialog { get; set; }
+
+    private LogSettingsModel _settings = new();
+    private bool _isLoading = true;
+    private bool _isSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            MudDialog?.Cancel();
+            return;
+        }
+
+        _settings.LogRetention = (await _systemSettingsService.GetSystemSettingsAsync()).LogRetention;
+        _isLoading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            if (await _systemSettingsService.UpdateLogSettingsAsync(_settings))
+            {
+                _snackbar.Add("Log settings saved.", Severity.Success);
+                MudDialog?.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                _snackbar.Add("Failed to save the log settings.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        MudDialog?.Cancel();
+    }
+}

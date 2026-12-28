@@ -1,0 +1,117 @@
+@using Homewatch.Contracts.Dtos.LogEventDtos
+
+@inject IUserTimeZoneService _userTimeZoneService
+@inject IJSRuntime _js
+@inject ISnackbar _snackbar
+
+<div class="log-event @GetLogLevelClass()" @onpointerenter="() => ChangeHovered(true)" @onpointerleave="() => ChangeHovered(false)">
+    @if (_isHovered)
+    {
+        <MudTooltip Text="Copy" Placement="Placement.Left" RootClass="log-event-copy">
+            <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
+                           Size="Size.Small"
+                           Color="Color.Inherit"
+                           OnClick="CopyAsync"
+                           aria-label="Copy" />
+        </MudTooltip>
+    }
+    <MudTooltip Text="@($"{LogEvent.TimestampUtc:yyyy-MM-dd HH:mm:ss.fff} UTC")" Placement="Placement.Top" Disabled="!_isHovered" RootClass="log-event-tooltip">
+        <span class="log-event-time">@GetUserTime()</span>
+    </MudTooltip>
+    <span class="log-event-level">@GetLogLevelLabel()</span>
+    <MudTooltip Text="@LogEvent.Category" Placement="Placement.Top" Disabled="!_isHovered" RootClass="log-event-tooltip">
+        <MudChip T="string"
+                 Variant="Variant.Outlined"
+                 Size="Size.Small"
+                 Ripple="false"
+                 OnClick="() => OnCategorySelected.InvokeAsync(LogEvent.Category)"
+                 Class="log-event-component"
+                 tabindex="-1">@GetComponentName()</MudChip>
+    </MudTooltip>
+    <span class="log-event-text">@LogEvent.Message</span>
+    @if (!string.IsNullOrEmpty(LogEvent.Exception))
+    {
+        <div class="log-event-text">@LogEvent.Exception</div>
+    }
+</div>
+
+@code {
+    private LogEventDto? _shownLogEvent;
+    private bool _isHovered;
+    private bool _hasChanged;
+
+    [Parameter, EditorRequired]
+    public LogEventDto LogEvent { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback<string> OnCategorySelected { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _hasChanged = LogEvent != _shownLogEvent;
+        _shownLogEvent = LogEvent;
+    }
+
+    protected override bool ShouldRender()
+    {
+        return _hasChanged;
+    }
+
+    private void ChangeHovered(bool isHovered)
+    {
+        _isHovered = isHovered;
+        _hasChanged = true;
+    }
+
+    private async Task CopyAsync()
+    {
+        var text = $"{GetUserTime()} {GetLogLevelLabel()} {GetComponentName()} {LogEvent.Message}";
+
+        if (!string.IsNullOrEmpty(LogEvent.Exception))
+        {
+            text += Environment.NewLine + LogEvent.Exception;
+        }
+
+        try
+        {
+            await _js.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            _snackbar.Add("Log line copied to clipboard", Severity.Success);
+        }
+        catch (JSException)
+        {
+            _snackbar.Add("The browser did not allow copying to the clipboard", Severity.Error);
+        }
+    }
+
+    private string GetUserTime()
+    {
+        return _userTimeZoneService.ToLocal(LogEvent.TimestampUtc).ToString("MMM dd HH:mm:ss.fff");
+    }
+
+    private string GetComponentName()
+    {
+        return LogCategoryUtilities.GetComponentName(LogEvent.Category);
+    }
+
+    private string GetLogLevelLabel()
+    {
+        return LogEvent.LogLevel switch
+        {
+            LogLevel.Critical => "crit",
+            LogLevel.Error => "fail",
+            LogLevel.Warning => "warn",
+            _ => "info"
+        };
+    }
+
+    private string GetLogLevelClass()
+    {
+        return LogEvent.LogLevel switch
+        {
+            LogLevel.Critical => "critical",
+            LogLevel.Error => "error",
+            LogLevel.Warning => "warning",
+            _ => "information"
+        };
+    }
+}

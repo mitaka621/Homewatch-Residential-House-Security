@@ -28,9 +28,15 @@ namespace Homewatch.Core.BackgroundServices
 
                 var nextBatchWrite = DateTime.UtcNow.AddSeconds(_waitTimeInSeconds);
 
-                while (nextBatchWrite > DateTime.UtcNow && batch.Count < _batchSize && !stoppingToken.IsCancellationRequested)
+                try
                 {
-                    batch.Add(await _queue.Reader.ReadAsync(stoppingToken));
+                    while (nextBatchWrite > DateTime.UtcNow && batch.Count < _batchSize && !stoppingToken.IsCancellationRequested)
+                    {
+                        batch.Add(await _queue.Reader.ReadAsync(stoppingToken));
+                    }
+                }
+                catch (OperationCanceledException)
+                {
                 }
 
                 await WriteMessagesToDatabaseAsync(batch);

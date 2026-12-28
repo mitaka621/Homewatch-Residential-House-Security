@@ -24,6 +24,8 @@ namespace Homewatch.Contracts.Constants
 
         public const string DeviceConfigTemplate = _deviceConfigBase + "/{DeviceId:guid}";
 
+        public const string LogEvents = "/system/log-events";
+
         public const string Settings = "/system/settings";
 
         public const string DeviceTypesSettings = Settings + "/deviceTypes";
@@ -37,6 +39,8 @@ namespace Homewatch.Contracts.Constants
         public const string UsersSettings = Settings + "/users";
 
         public static string DeviceConfig(Guid deviceId) => $"{_deviceConfigBase}/{deviceId}";
+
+        public static string LogEventsForPeriod(DateTime startUtc, DateTime endUtc) => $"{LogEvents}?startUtc={Uri.EscapeDataString(startUtc.ToString("O"))}&endUtc={Uri.EscapeDataString(endUtc.ToString("O"))}";
 
         public static string LoginWithError(string error) => $"{Login}?error={Uri.EscapeDataString(error)}";
 

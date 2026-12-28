@@ -39,6 +39,11 @@
     </AuthorizeView>
     <div class="nav-menu-footer">
         <AuthorizeView Roles="@Roles.Admin">
+            <div class="nav-item-wrapper" id="nav-log-events">
+                <MudNavLink Href="@AppRoutes.LogEvents" Icon="@Icons.Material.Filled.Terminal">
+                    <span class="nav-text" id="text-log-events">Log Events</span>
+                </MudNavLink>
+            </div>
             <div class="nav-item-wrapper" id="nav-settings">
                 <MudNavLink Href="@AppRoutes.Settings" Icon="@Icons.Material.Filled.Tune">
                     <span class="nav-text" id="text-settings">Settings</span>

@@ -53,6 +53,8 @@ builder.Services.AddAuth();
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDatabaseLogging();
+builder.Logging.AddWebInterfaceLogging();
+builder.Logging.AddNotificationLogging();
 
 var app = builder.Build();
 

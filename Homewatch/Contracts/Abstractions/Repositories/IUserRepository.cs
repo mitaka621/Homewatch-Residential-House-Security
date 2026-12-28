@@ -18,6 +18,8 @@ namespace Homewatch.Contracts.Abstractions.Repositories
 
         Task<List<Guid>> GetAllActiveUserIdsAsync();
 
+        Task<List<Guid>> GetActiveUserIdsInRoleAsync(string roleName);
+
         Task<List<string>> GetEmailsByUserIdsAsync(List<Guid> userIds);
 
         Task<int> GetTotalUsersAsync();

@@ -212,7 +212,15 @@
 
                 if (notificationsChanged.IsNewNotification && notificationsChanged.Notification != null)
                 {
-                    _snackbar.Add(CreateSnackbarMessage(notificationsChanged.Notification), Severity.Info);
+                    var severity = notificationsChanged.NotificationType switch
+                    {
+                        NotificationType.EnvironmentalAlert => Severity.Warning,
+                        NotificationType.Security => Severity.Error,
+                        NotificationType.System => Severity.Info,
+                        _ => Severity.Normal
+                    };
+                     
+                    _snackbar.Add(CreateSnackbarMessage(notificationsChanged.Notification), severity);
                 }
 
                 await UpdateIslandAsync(notificationsChanged.IsNewNotification

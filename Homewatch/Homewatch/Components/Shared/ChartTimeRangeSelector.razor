@@ -64,7 +64,10 @@
     public ChartSize Size { get; set; } = ChartSize.Medium;
 
     [Parameter]
-    public TimeSpan InitialPeriod { get; set; } = TimeSpan.FromDays(1);
+    public TimeSpan? InitialPeriod { get; set; } = TimeSpan.FromDays(1);
+
+    [Parameter]
+    public string EmptyRangeName { get; set; } = string.Empty;
 
     [Parameter]
     public TimeRange? TimeRange { get; set; }
@@ -119,7 +122,7 @@
 
     private string GetRangeName()
     {
-        return TimeRange?.Name ?? GetPeriodName(InitialPeriod);
+        return TimeRange?.Name ?? (InitialPeriod == null ? EmptyRangeName : GetPeriodName(InitialPeriod));
     }
 
     private string GetPeriodName(TimeSpan? period)

@@ -107,6 +107,7 @@ textarea,
 #nav-info-dashboard > div:nth-child(1) > a:nth-child(1),
 #nav-recordings > div:nth-child(1) > a:nth-child(1),
 #nav-analytics > div:nth-child(1) > a:nth-child(1),
+#nav-log-events > div:nth-child(1) > a:nth-child(1),
 #nav-settings > div:nth-child(1) > a:nth-child(1) {
     padding-left: 0.6em !important;
 }

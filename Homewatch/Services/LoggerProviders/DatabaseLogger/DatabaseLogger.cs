@@ -1,4 +1,5 @@
-﻿using Homewatch.Infrastructure.Data.Entities;
+﻿using Homewatch.Contracts.Constants;
+using Homewatch.Infrastructure.Data.Entities;
 using Microsoft.Extensions.Logging;
 using System.Threading.Channels;
 
@@ -24,7 +25,7 @@ namespace Homewatch.Core.LoggerProviders.DatabaseLogger
             Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            if (!IsEnabled(logLevel))
+            if (!IsEnabled(logLevel) || eventId == LogEventIds.NotStoredInDatabase)
             {
                 return;
             }

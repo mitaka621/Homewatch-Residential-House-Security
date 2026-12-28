@@ -10,6 +10,8 @@ namespace Homewatch.Contracts.Constants
 
         public const RetentionPeriod DismissedNotificationRetention = RetentionPeriod.OneYear;
 
+        public const RetentionPeriod LogRetention = RetentionPeriod.SixMonths;
+
         public const int SecurityMinFps = 4;
 
         public const double SecurityMaxTemperatureC = 90;
