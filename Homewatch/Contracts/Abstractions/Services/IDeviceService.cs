@@ -16,7 +16,7 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         Task<List<CameraDisplayModel>> GetAllCamerasAsync(params List<Guid> cameraIds);
 
-        Task ChangeStatusAndInvalidateCameraAsync(Guid cameraId, DevicePairStatus newStatus);
+        Task ChangeStatusAndInvalidateCameraAsync(Guid cameraId, DevicePairStatus newStatus, string userName);
 
         Task<List<NameAndIdWithStatusModel>> GetAllCameraNameAndIdAsync();
 
@@ -24,7 +24,7 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         Task<string?> GetDeviceNameAsync(Guid deviceId);
 
-        Task<bool> DeleteDeviceAsync(Guid deviceId);
+        Task<bool> DeleteDeviceAsync(Guid deviceId, string userName);
 
         Task<DeviceTypeCategories> GetDeviceCategoryAsync(Guid deviceId);
     }

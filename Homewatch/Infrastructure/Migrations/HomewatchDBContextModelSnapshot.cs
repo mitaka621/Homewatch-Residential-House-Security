@@ -283,7 +283,7 @@ namespace Homewatch.Infrastructure.Migrations
                         new
                         {
                             DeviceCategory = 4,
-                            ExpectedCommunicationPeriod = 0,
+                            ExpectedCommunicationPeriod = 1,
                             MissedCommunicationAction = 0,
                             PreviewVideoName = "vent-fan.webm",
                             PreviewVideoUpdatedAt = new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Utc),
@@ -386,7 +386,7 @@ namespace Homewatch.Infrastructure.Migrations
                         new
                         {
                             Id = new Guid("7068fa7f-2d54-460b-9f22-4d81068eb6d1"),
-                            Attributes = 4,
+                            Attributes = 12,
                             Description = "Ventilates the room with a fan behind a motorized door.",
                             DeviceCategory = 4,
                             IconName = "vent-fan.png",
@@ -663,6 +663,8 @@ namespace Homewatch.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Category");
 
                     b.HasIndex("TimestampUTC");
 
@@ -1079,6 +1081,114 @@ namespace Homewatch.Infrastructure.Migrations
                     b.ToTable("UserSettings");
                 });
 
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VentFanConfiguration", b =>
+                {
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("FanType")
+                        .HasColumnType("int");
+
+                    b.HasKey("DeviceId");
+
+                    b.ToTable("VentFanConfigurations");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VentFanGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsVentilating")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<double>("StartTemperatureCelsius")
+                        .HasColumnType("float");
+
+                    b.Property<double>("StopTemperatureCelsius")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("VentFanGroups");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VentFanGroupMember", b =>
+                {
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.HasKey("DeviceId");
+
+                    b.HasIndex("GroupId");
+
+                    b.ToTable("VentFanGroupMembers");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VentFanTelemetry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("DoorState")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FanRevolutionsPerMinute")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsAlarmSounding")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsControlledLocally")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDoorPositionAbnormal")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsFanJammed")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsFanRunning")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsLimitSwitchEngaged")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("LoggedTimeUTC")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double?>("TemperatureCelsius")
+                        .HasColumnType("float");
+
+                    b.Property<long>("UptimeSeconds")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId", "LoggedTimeUTC");
+
+                    b.ToTable("VentFanTelemetry");
+                });
+
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VideoChunk", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1399,6 +1509,47 @@ namespace Homewatch.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VentFanConfiguration", b =>
+                {
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VentFanGroupMember", b =>
+                {
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.VentFanGroup", "Group")
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+
+                    b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VentFanTelemetry", b =>
+                {
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
+                        .WithMany("VentFanTelemetries")
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VideoChunk", b =>
                 {
                     b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
@@ -1461,6 +1612,8 @@ namespace Homewatch.Infrastructure.Migrations
 
                     b.Navigation("SmokeAlarmTelemetries");
 
+                    b.Navigation("VentFanTelemetries");
+
                     b.Navigation("WaterLeakTelemetries");
                 });
 
@@ -1489,6 +1642,11 @@ namespace Homewatch.Infrastructure.Migrations
 
                     b.Navigation("UserSettings")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VentFanGroup", b =>
+                {
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.VideoChunk", b =>

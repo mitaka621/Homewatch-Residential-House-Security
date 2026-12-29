@@ -14,9 +14,9 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         bool Trigger(Guid deviceId, AlarmTriggerSource source = AlarmTriggerSource.Device, string description = "");
 
-        void ResetAll();
+        void ResetAll(string userName);
 
-        void RemoveDevice(Guid deviceId);
+        void RemoveDevice(Guid deviceId, string userName);
 
         void SendCurrentState(Guid deviceId);
     }

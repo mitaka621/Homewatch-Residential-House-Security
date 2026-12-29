@@ -1,0 +1,74 @@
+.vent-fan-layout {
+    display: grid;
+    gap: 16px;
+}
+
+.vent-fan-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 24px;
+    border-radius: 16px;
+    color: #fff;
+    background: var(--status-color);
+    transition: background-color 0.3s ease;
+}
+
+.vent-fan-status-text {
+    flex: 1 1 240px;
+}
+
+.vent-fan-status-neutral {
+    --status-color: #55556b;
+}
+
+.vent-fan-status-good {
+    --status-color: #1c7a40;
+}
+
+.vent-fan-status-poor {
+    --status-color: #a34e00;
+}
+
+.vent-fan-readings {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.vent-fan-reading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: rgba(119, 107, 231, 0.08);
+    border: 1px solid rgba(119, 107, 231, 0.15);
+}
+
+.vent-fan-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.vent-fan-panel {
+    padding: 16px;
+    border-radius: 16px;
+    background: rgba(30, 30, 46, 0.6);
+    border: 1px solid rgba(119, 107, 231, 0.15);
+}
+
+.vent-fan-device {
+    display: grid;
+    gap: 10px;
+}
+
+@media (min-width: 960px) {
+    .vent-fan-layout {
+        grid-template-columns: minmax(0, 1fr) 340px;
+    }
+}

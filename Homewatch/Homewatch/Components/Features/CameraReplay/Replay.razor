@@ -76,6 +76,8 @@
                                     MaximumDuration="_maximumReplayDuration"
                                     IsInline="true"
                                     IsDisabled="_isFiltering"
+                                    MarkedDays="_daysWithFootage"
+                                    OnShownMonthChanged="ChangeShownMonthAsync"
                                     OnTimeRangeChanged="ChangeTimeRangeAsync" />
                 </div>
                 <div class="replay-filter-fields">
@@ -92,7 +94,7 @@
                             SearchFunc="@CameraFilterSearch"
                             ToStringFunc="@(camera => GetCameraLabel(camera))"
                             @bind-SelectedValues="_selectedCameraIds"
-                            @bind-SelectedValues:after="UpdateFootageAvailability">
+                            @bind-SelectedValues:after="ApplySelectedCamerasAsync">
                             <ItemTemplate>
                                 <MudCheckBox T="bool"
                                     Value="@context.IsSelected"
@@ -455,6 +457,9 @@
     private Guid _currentUserId;
     private bool _showUnpairedCameras = false;
     private int _footageAvailabilityRequestVersion = 0;
+    private HashSet<DateTime> _daysWithFootage = new();
+    private DateTime? _shownMonth;
+    private int _daysWithFootageRequestVersion = 0;
 
     private void ToggleFilters()
     {
@@ -515,7 +520,44 @@
 
         StateHasChanged();
 
-        await UpdateFootageAvailability();
+        await ApplySelectedCamerasAsync();
+    }
+
+    private async Task ApplySelectedCamerasAsync()
+    {
+        _daysWithFootage = new();
+
+        await Task.WhenAll(UpdateFootageAvailability(), UpdateDaysWithFootageAsync());
+    }
+
+    private async Task ChangeShownMonthAsync(DateTime shownMonth)
+    {
+        _shownMonth = shownMonth;
+
+        await UpdateDaysWithFootageAsync();
+    }
+
+    private async Task UpdateDaysWithFootageAsync()
+    {
+        var requestVersion = ++_daysWithFootageRequestVersion;
+        var cameraIds = _selectedCameraIds.Select(x => x.Id).Distinct().ToList();
+
+        if (_shownMonth == null || cameraIds.Count == 0)
+        {
+            return;
+        }
+
+        var startUtc = _userTimeZoneService.ToUtc(_shownMonth.Value);
+        var endUtc = _userTimeZoneService.ToUtc(_shownMonth.Value.AddMonths(1));
+        var footageTimesUtc = await _videoReplayService.GetFootageTimesAsync(cameraIds, startUtc, endUtc);
+
+        if (requestVersion != _daysWithFootageRequestVersion)
+        {
+            return;
+        }
+
+        _daysWithFootage = footageTimesUtc.Select(x => _userTimeZoneService.ToLocal(x).Date).ToHashSet();
+        StateHasChanged();
     }
 
     private bool CameraFilterSearch(NameAndIdWithStatusModel camera, string searchText)

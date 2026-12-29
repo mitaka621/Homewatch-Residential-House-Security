@@ -1,0 +1,27 @@
+.room-header {
+    display: grid;
+    align-content: start;
+    gap: 16px;
+}
+
+.room-title {
+    min-width: 0;
+}
+
+.room-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    overflow-wrap: anywhere;
+}
+
+.room-thresholds {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+}
+
+.room-thresholds ::deep .room-error {
+    grid-column: 1 / -1;
+}

@@ -9,4 +9,6 @@ namespace fan_tachometer
   void Tick();
 
   uint16_t Rpm();
+
+  unsigned long LastPulseAt();
 }

@@ -15,7 +15,7 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         Task<bool> FinishPreprovisioningAsync(FinishPreprovisionAttemptDto dto);
 
-        Task<bool> CancelPairingAndDeleteDeviceAsync(Guid deviceId);
+        Task<bool> CancelPairingAndDeleteDeviceAsync(Guid deviceId, string userName);
 
         Task<ResumeDeviceSetupDto?> GetResumeSetupStateAsync(Guid deviceId);
     }

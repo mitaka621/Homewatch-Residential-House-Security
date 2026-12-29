@@ -4,7 +4,7 @@ namespace Homewatch.Contracts.Abstractions.Services
 {
     public interface ICameraSecurityService
     {
-        Task ArmAsync(Guid cameraId, bool armed);
+        Task ArmAsync(Guid cameraId, bool armed, string userName);
 
         Task SetCaseSensorInstalledAsync(Guid cameraId, bool installed);
 

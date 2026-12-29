@@ -21,6 +21,9 @@
                 case DeviceTypeCategories.EnvironmentSensor:
                     <ConfigureEnvironmentSensorComponent EnvironmentSensorId="DeviceId" />
                     break;
+                case DeviceTypeCategories.VentFan:
+                    <ConfigureVentFanComponent VentFanId="DeviceId" />
+                    break;
                 default:
                 <MudText>Device type does not e exist</MudText>
                     break;

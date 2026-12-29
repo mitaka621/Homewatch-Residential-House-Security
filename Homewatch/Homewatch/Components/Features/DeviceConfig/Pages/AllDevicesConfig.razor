@@ -12,6 +12,7 @@
 @inject IDevicePreProvisionService _devicePairHttpService
 @inject IUserTimeZoneService _userTimeZoneService
 @inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@inject AuthenticationStateProvider _authenticationStateProvider
 
 <PageTitle>Device Configuration - Homewatch</PageTitle>
 
@@ -746,6 +747,33 @@
                                                     <strong>IP:</strong> @(string.IsNullOrWhiteSpace(device.Ipv4Address) ? "Unknown" : device.Ipv4Address)
                                                 </MudText>
                                             </div>
+                                            @if (device.LatestCommunicationTime.HasValue)
+                                            {
+                                                <div class="d-flex align-center">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                    <MudText Typo="Typo.body2">
+                                                        <strong>Last communication from device:</strong> @MiscUtilities.TimeElapsedUntilNowInWords(device.LatestCommunicationTime.Value)
+                                                    </MudText>
+                                                </div>
+                                            }
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.MeetingRoom" Size="Size.Small" Class="mr-2" Color="@(device.IsDoorPositionAbnormal ? Color.Error : Color.Secondary)" />
+                                                <MudText Typo="Typo.body2" Color="@(device.IsDoorPositionAbnormal ? Color.Error : Color.Inherit)">
+                                                    <strong>Door:</strong> @(device.DoorState == null ? "-" : device.IsDoorPositionAbnormal ? "Position abnormal" : MiscUtilities.GetDisplayNameAttributeValue(device.DoorState))
+                                                </MudText>
+                                            </div>
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.Air" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                <MudText Typo="Typo.body2">
+                                                    <strong>Fan:</strong> @(device.IsFanRunning == null ? "-" : device.IsFanRunning.Value ? $"On, {device.FanRevolutionsPerMinute} rpm" : "Off")
+                                                </MudText>
+                                            </div>
+                                            <div class="d-flex align-center">
+                                                <MudIcon Icon="@Icons.Material.Filled.Thermostat" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
+                                                <MudText Typo="Typo.body2">
+                                                    <strong>Temperature:</strong> @(device.TemperatureCelsius?.ToString("0.0") ?? "-") °C
+                                                </MudText>
+                                            </div>
                                             @if (!string.IsNullOrWhiteSpace(device.FirmwareVersion))
                                             {
                                                 <div class="d-flex align-center">
@@ -784,9 +812,16 @@
                                         </MudStack>
                                     </MudCardContent>
 
-                                    <MudCardActions Class="d-flex justify-end">
+                                    <MudCardActions Class="d-flex justify-space-between">
                                         @if (device.PairStatus != DevicePairStatus.Removed)
                                         {
+                                            <MudButton StartIcon="@Icons.Material.Filled.Edit"
+                                                       Color="Color.Secondary"
+                                                       Size="Size.Small"
+                                                       Variant="Variant.Text"
+                                                       OnClick="() => ConfigureDevice(device.Id)">
+                                                Configure
+                                            </MudButton>
                                             <MudButton StartIcon="@Icons.Material.Filled.Delete"
                                                        Color="Color.Error"
                                                        Size="Size.Small"
@@ -954,7 +989,7 @@
             return;
         }
 
-        await _deviceService.ChangeStatusAndInvalidateCameraAsync(cameraId, DevicePairStatus.Removed);
+        await _deviceService.ChangeStatusAndInvalidateCameraAsync(cameraId, DevicePairStatus.Removed, await GetUserNameAsync());
 
         await FetchDevices();
         StateHasChanged();
@@ -967,7 +1002,7 @@
 	        return;
 	    }
 
-		await _deviceService.ChangeStatusAndInvalidateCameraAsync(cameraId, DevicePairStatus.Paired);
+		await _deviceService.ChangeStatusAndInvalidateCameraAsync(cameraId, DevicePairStatus.Paired, await GetUserNameAsync());
 
         await FetchDevices();
 		StateHasChanged();
@@ -994,6 +1029,13 @@
 			_ => Icons.Material.Filled.Help
 		};
 	}
+
+    private async Task<string> GetUserNameAsync()
+    {
+        var authenticationState = await _authenticationStateProvider.GetAuthenticationStateAsync();
+
+        return AuthHelper.GetLoggedUserName(authenticationState.User);
+    }
 
     private async Task ShowForgetDialog(DeviceDisplayModel camera)
     {

@@ -291,7 +291,7 @@ namespace Homewatch.Core.Services.Provisioning
             return true;
         }
 
-        public async Task<bool> CancelPairingAndDeleteDeviceAsync(Guid deviceId)
+        public async Task<bool> CancelPairingAndDeleteDeviceAsync(Guid deviceId, string userName)
         {
             var device = await _deviceRepository.GetDeviceByIdAsync(deviceId);
 
@@ -312,7 +312,7 @@ namespace Homewatch.Core.Services.Provisioning
                 return false;
             }
 
-            return await _deviceService.DeleteDeviceAsync(deviceId);
+            return await _deviceService.DeleteDeviceAsync(deviceId, userName);
         }
 
         public async Task<ResumeDeviceSetupDto?> GetResumeSetupStateAsync(Guid deviceId)

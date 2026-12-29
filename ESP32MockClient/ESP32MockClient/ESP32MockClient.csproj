@@ -30,7 +30,7 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <ProjectReference Include="..\MockDeviceConnection\MockDeviceConnection.csproj" />
   </ItemGroup>
 
 </Project>

@@ -8,8 +8,6 @@ namespace Homewatch.Infrastructure.Repositories
 {
     public class CameraTelemetryRepository : ICameraTelemetryRepository, IDeviceTelemetryRepository
     {
-        private const int _deletionBatchSize = 10000;
-
         private readonly IDbContextFactory<HomewatchDBContext> _dbContextFactory;
 
         public DeviceTypeCategories DeviceCategory => DeviceTypeCategories.Camera;
@@ -39,22 +37,9 @@ namespace Homewatch.Infrastructure.Repositories
         {
             await using var db = await _dbContextFactory.CreateDbContextAsync();
 
-            var deletedCount = 0;
-            int batchCount;
-
-            do
-            {
-                batchCount = await db.CameraTelemetry
-                    .Where(x => x.CameraId == deviceId && x.TimestampUtc < cutoffUtc)
-                    .OrderBy(x => x.TimestampUtc)
-                    .Take(_deletionBatchSize)
-                    .ExecuteDeleteAsync();
-
-                deletedCount += batchCount;
-            }
-            while (batchCount == _deletionBatchSize);
-
-            return deletedCount;
+            return await db.CameraTelemetry
+                .Where(x => x.CameraId == deviceId && x.TimestampUtc < cutoffUtc)
+                .ExecuteDeleteAsync();
         }
 
         public async Task<CameraTelemetryAveragesDto> GetAveragesAsync(Guid cameraId, DateTime startUtc, DateTime endUtc)

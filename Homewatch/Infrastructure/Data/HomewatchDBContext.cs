@@ -50,6 +50,14 @@ namespace Homewatch.Infrastructure.Data
 
         public DbSet<EnvironmentSensorConfiguration> EnvironmentSensorConfigurations { get; set; }
 
+        public DbSet<VentFanTelemetry> VentFanTelemetry { get; set; }
+
+        public DbSet<VentFanConfiguration> VentFanConfigurations { get; set; }
+
+        public DbSet<VentFanGroup> VentFanGroups { get; set; }
+
+        public DbSet<VentFanGroupMember> VentFanGroupMembers { get; set; }
+
         public DbSet<RemoteStorageTarget> RemoteStorageTargets { get; set; }
 
         public DbSet<RemoteStorageSyncSample> RemoteStorageSyncSamples { get; set; }

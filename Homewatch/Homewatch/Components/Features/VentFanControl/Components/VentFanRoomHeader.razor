@@ -1,0 +1,196 @@
+@using Homewatch.Contracts.Dtos.VentFanDtos
+@inject IVentFanManagerService _ventFanManagerService
+@inject IVentFanGroupService _ventFanGroupService
+@inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@implements IDisposable
+
+<div class="room-header">
+    <div class="room-title">
+        <div class="room-name">
+            <MudText Typo="Typo.h6">@Group.Name</MudText>
+            <AuthorizeView Roles="@Roles.Admin">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@($"Rename {Group.Name}")" OnClick="() => OnRename.InvokeAsync(Group)" />
+                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" aria-label="@($"Delete {Group.Name}")" OnClick="() => OnDelete.InvokeAsync(Group)" />
+            </AuthorizeView>
+        </div>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@GetStatus()</MudText>
+    </div>
+
+    <div class="room-temperature">
+        <MudText Typo="Typo.h4" Color="@(Group.IsVentilating ? Color.Success : Color.Default)">@GetTemperature()</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@(MasterFan == null ? "No fan yet" : $"Measured by {MasterFan.Name}")</MudText>
+    </div>
+
+    <div class="room-thresholds">
+        <MudNumericField T="double"
+                         Value="_model.StopTemperatureCelsius"
+                         ValueChanged="SetStopTemperature"
+                         Label="Stop the fans at"
+                         Variant="Variant.Outlined"
+                         Margin="Margin.Dense"
+                         Step="0.5"
+                         Immediate="true"
+                         DebounceInterval="700"
+                         Adornment="Adornment.End"
+                         AdornmentText="°C"
+                         HideSpinButtons="!IsEditable"
+                         ReadOnly="!IsEditable" />
+        <MudNumericField T="double"
+                         Value="_model.StartTemperatureCelsius"
+                         ValueChanged="SetStartTemperature"
+                         Label="Start the fans at"
+                         Variant="Variant.Outlined"
+                         Margin="Margin.Dense"
+                         Step="0.5"
+                         Immediate="true"
+                         DebounceInterval="700"
+                         Adornment="Adornment.End"
+                         AdornmentText="°C"
+                         HideSpinButtons="!IsEditable"
+                         ReadOnly="!IsEditable" />
+        @foreach (var error in _validationErrors)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="room-error">Not saved. @error</MudAlert>
+        }
+    </div>
+</div>
+
+@code {
+    private readonly TimeSpan _offlineAfter = TimeSpan.FromMinutes(2);
+
+    private VentFanGroupModel _model = new();
+    private VentFanGroupDto? _loadedGroup;
+    private VentFanPayloadDto? _telemetry;
+    private Guid? _telemetryDeviceId;
+    private List<string> _validationErrors = [];
+    private Timer? _refreshTimer;
+
+    [Parameter, EditorRequired]
+    public VentFanGroupDto Group { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public VentFanCardModel? MasterFan { get; set; }
+
+    [Parameter]
+    public bool IsEditable { get; set; }
+
+    [Parameter]
+    public EventCallback<VentFanGroupDto> OnRename { get; set; }
+
+    [Parameter]
+    public EventCallback<VentFanGroupDto> OnDelete { get; set; }
+
+    private bool IsOffline => _telemetry == null || DateTime.UtcNow - _telemetry.LoggedTimeUTC > _offlineAfter;
+
+    protected override void OnInitialized()
+    {
+        _ventFanManagerService.OnNewTelemetryAdded += OnNewTelemetry;
+        _refreshTimer = new Timer(_ => _ = InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedGroup == null || _loadedGroup.Name != Group.Name || _loadedGroup.StartTemperatureCelsius != Group.StartTemperatureCelsius || _loadedGroup.StopTemperatureCelsius != Group.StopTemperatureCelsius)
+        {
+            _model = new VentFanGroupModel
+            {
+                Id = Group.Id,
+                Name = Group.Name,
+                StartTemperatureCelsius = Group.StartTemperatureCelsius,
+                StopTemperatureCelsius = Group.StopTemperatureCelsius
+            };
+            _validationErrors = [];
+        }
+
+        _loadedGroup = Group;
+
+        if (_telemetryDeviceId == MasterFan?.DeviceId)
+        {
+            return;
+        }
+
+        _telemetryDeviceId = MasterFan?.DeviceId;
+        _telemetry = null;
+
+        if (MasterFan != null)
+        {
+            var latestTelemetry = await _ventFanManagerService.GetLatestTelemetryAsync(MasterFan.DeviceId, 1);
+            _telemetry ??= latestTelemetry.FirstOrDefault(x => x.DeviceId == _telemetryDeviceId);
+        }
+    }
+
+    public void Dispose()
+    {
+        _ventFanManagerService.OnNewTelemetryAdded -= OnNewTelemetry;
+        _refreshTimer?.Dispose();
+    }
+
+    private void OnNewTelemetry(VentFanPayloadDto telemetry)
+    {
+        if (telemetry.DeviceId != _telemetryDeviceId)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(() =>
+        {
+            _telemetry = telemetry;
+            StateHasChanged();
+        });
+    }
+
+    private string GetTemperature()
+    {
+        return !IsOffline && _telemetry?.TemperatureCelsius is { } celsius ? $"{celsius:0.0} °C" : "- °C";
+    }
+
+    private string GetStatus()
+    {
+        if (MasterFan == null)
+        {
+            return IsEditable ? "Move a fan here to use this room." : "This room has no fans.";
+        }
+
+        if (IsOffline)
+        {
+            return $"{MasterFan.Name} is not reporting, so the fans stay as they are.";
+        }
+
+        if (_telemetry?.TemperatureCelsius == null)
+        {
+            return $"The temperature sensor of {MasterFan.Name} does not answer, so the fans stay as they are.";
+        }
+
+        return Group.IsVentilating
+            ? $"Ventilating until it cools down to {Group.StopTemperatureCelsius:0.##}\u00A0°C."
+            : $"The fans start at {Group.StartTemperatureCelsius:0.##}\u00A0°C.";
+    }
+
+    private async Task SetStartTemperature(double celsius)
+    {
+        _model.StartTemperatureCelsius = celsius;
+        await SaveAsync();
+    }
+
+    private async Task SetStopTemperature(double celsius)
+    {
+        _model.StopTemperatureCelsius = celsius;
+        await SaveAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        if (!MiscUtilities.ValidateModel(_model, out var validationResults))
+        {
+            _validationErrors = validationResults.Select(x => x.ErrorMessage ?? "Invalid value").ToList();
+            return;
+        }
+
+        _validationErrors = await _ventFanGroupService.UpdateGroupAsync(_model) ? [] : ["The room no longer exists."];
+    }
+}

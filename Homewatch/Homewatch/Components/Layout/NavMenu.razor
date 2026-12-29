@@ -37,6 +37,13 @@
             </MudNavLink>
         </div>
     </AuthorizeView>
+    <AuthorizeView Roles="@($"{Roles.Admin},{Roles.User}")">
+        <div class="nav-item-wrapper" id="nav-fans">
+            <MudNavLink Href="@AppRoutes.VentFanControl" Icon="@Icons.Material.Filled.HeatPump">
+                <span class="nav-text" id="text-fans">Fan Control</span>
+            </MudNavLink>
+        </div>
+    </AuthorizeView>
     <div class="nav-menu-footer">
         <AuthorizeView Roles="@Roles.Admin">
             <div class="nav-item-wrapper" id="nav-log-events">

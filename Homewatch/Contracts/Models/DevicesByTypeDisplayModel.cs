@@ -10,6 +10,6 @@
 
         public Dictionary<DeviceTypeDisplayModel, List<EnvironmentSensorDisplayModel>> EnvironmentSensors { get; set; } = new Dictionary<DeviceTypeDisplayModel, List<EnvironmentSensorDisplayModel>>();
 
-        public Dictionary<DeviceTypeDisplayModel, List<DeviceDisplayModel>> VentFans { get; set; } = new Dictionary<DeviceTypeDisplayModel, List<DeviceDisplayModel>>();
+        public Dictionary<DeviceTypeDisplayModel, List<VentFanDisplayModel>> VentFans { get; set; } = new Dictionary<DeviceTypeDisplayModel, List<VentFanDisplayModel>>();
     }
 }

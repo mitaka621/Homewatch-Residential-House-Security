@@ -3,6 +3,7 @@
 #include "config.h"
 #include "device_command.h"
 #include "vent_state.h"
+#include "fan_jam_detector.h"
 #include "fan_relay.h"
 #include "fan_tachometer.h"
 #include "temperature_sensor.h"
@@ -28,6 +29,12 @@ enum AppState
 };
 
 static constexpr size_t VENT_PAYLOAD_LEN = 11;
+static constexpr uint8_t FAN_RUNNING_FLAG = 0x01;
+static constexpr uint8_t LOCAL_CONTROL_FLAG = 0x02;
+static constexpr uint8_t LIMIT_SWITCH_FLAG = 0x04;
+static constexpr uint8_t ALARM_SOUNDING_FLAG = 0x08;
+static constexpr uint8_t DOOR_ABNORMAL_FLAG = 0x10;
+static constexpr uint8_t FAN_JAMMED_FLAG = 0x20;
 static const char FAN_RUNNING_KEY[] = "fanRunning";
 
 static AppState _state = STATE_LOAD_CREDENTIALS;
@@ -44,6 +51,8 @@ static unsigned long _resetButtonPressStart = 0;
 static unsigned long _channelRetryAt = 0;
 static unsigned long _networkRetryAt = 0;
 static unsigned long _lastReportAt = 0;
+static VentState _reportedDoorState = VentState::Unknown;
+static uint8_t _reportedFlags = 0;
 
 static void PutBE16(uint8_t *out, uint16_t value)
 {
@@ -83,6 +92,7 @@ static void EnterState(AppState next)
   case STATE_LOCAL:
     led_indicator::setState(led_indicator::ERROR_NETWORK);
     _configResumed = false;
+    _localControlled = true;
     _networkRetryAt = millis() + LOCAL_RETRY_INTERVAL_MS;
     break;
   case STATE_FATAL_ERROR:
@@ -157,18 +167,63 @@ static void RunLocalThermostat()
   }
 }
 
+static uint8_t BuildFlags()
+{
+  return (fan_relay::IsActive() ? FAN_RUNNING_FLAG : 0) |
+         (_localControlled ? LOCAL_CONTROL_FLAG : 0) |
+         (vent_door::IsLimitSwitchPressed() ? LIMIT_SWITCH_FLAG : 0) |
+         (buzzer::isActive() ? ALARM_SOUNDING_FLAG : 0) |
+         (vent_door::IsPositionAbnormal() ? DOOR_ABNORMAL_FLAG : 0) |
+         (fan_jam_detector::IsJammed() ? FAN_JAMMED_FLAG : 0);
+}
+
 static void BuildPayload()
 {
+  _reportedDoorState = vent_door::State();
+  _reportedFlags = BuildFlags();
+
   const uint16_t rawTemperature =
       temperature_sensor::IsValid()
           ? (uint16_t)(int16_t)lroundf(constrain(temperature_sensor::LastCelsius(), -100.0f, 100.0f) * 100.0f)
           : (uint16_t)TEMPERATURE_INVALID_RAW;
 
   _payload[0] = VENT_PAYLOAD_VERSION;
-  _payload[1] = (uint8_t)vent_door::State();
+  _payload[1] = (uint8_t)_reportedDoorState;
   PutBE16(_payload + 2, rawTemperature);
   PutBE16(_payload + 4, fan_tachometer::Rpm());
-  _payload[6] = (fan_relay::IsActive() ? 0x01 : 0x00) | (_localControlled ? 0x02 : 0x00);
+  _payload[6] = _reportedFlags;
+  PutBE32(_payload + 7, millis() / 1000UL);
+}
+
+static bool IsReportDue()
+{
+  const bool hasStatusChanged = vent_door::State() != _reportedDoorState || BuildFlags() != _reportedFlags;
+
+  return millis() - _lastReportAt >= (hasStatusChanged ? VENT_CHANGE_REPORT_INTERVAL_MS : VENT_REPORT_INTERVAL_MS);
+}
+
+static void SendReport()
+{
+  if (!data_channel::IsActive())
+  {
+    return;
+  }
+  _lastReportAt = millis();
+
+  BuildPayload();
+
+  if (!data_channel::Send(_payload, VENT_PAYLOAD_LEN))
+  {
+    DEBUG_PRINT("Vent report send failed");
+  }
+}
+
+static void ReportDoorMovement()
+{
+  if (_configResumed)
+  {
+    SendReport();
+  }
 }
 
 static void ApplyNewConfig(const uint8_t *json, size_t len)
@@ -231,6 +286,18 @@ static void HandleCommand(DeviceCommand command, const uint8_t *payload, size_t 
   }
 }
 
+static void ResumeServerControl()
+{
+  _configResumed = true;
+  _channelAttempts = 0;
+  _channelRetryAt = 0;
+  _fanShouldRun = LoadStoredFanState();
+  _localControlled = false;
+
+  DEBUG_PRINT(String("Session started, resuming saved fan state ") + (_fanShouldRun ? "running" : "stopped"));
+  ApplyFanState(_fanShouldRun);
+}
+
 static void ReceiveCommands()
 {
   uint8_t message[DATA_CHANNEL_MAX_MESSAGE_SIZE];
@@ -238,6 +305,11 @@ static void ReceiveCommands()
 
   while (data_channel::Receive(message, sizeof(message), messageLen))
   {
+    if (!_configResumed)
+    {
+      ResumeServerControl();
+    }
+
     if (messageLen < 2 || message[0] != DEVICE_COMMAND_VERSION)
     {
       DEBUG_PRINT("Command: unsupported message envelope");
@@ -369,57 +441,55 @@ static void DoConnected()
     return;
   }
 
+  if (_localControlled)
+  {
+    RunLocalThermostat();
+  }
+
   if (!data_channel::IsActive())
   {
     _configResumed = false;
+
+    if (_channelAttempts >= CHANNEL_MAX_ATTEMPTS)
+    {
+      DEBUG_PRINT("No session with the server, running the vent locally");
+      EnterState(STATE_LOCAL);
+      return;
+    }
 
     if (_channelRetryAt != 0 && millis() < _channelRetryAt)
     {
       return;
     }
 
-    if (!data_channel::Begin(_creds, ServerTcpPort))
+    _channelAttempts++;
+    const bool isChannelOpen = data_channel::Begin(_creds, ServerTcpPort);
+    _channelRetryAt = millis() + CHANNEL_RETRY_DELAY_MS;
+
+    if (!isChannelOpen)
     {
-      _channelAttempts++;
       DEBUG_PRINT(String("Data channel start failed, attempt ") + _channelAttempts);
-
-      if (_channelAttempts >= CHANNEL_MAX_ATTEMPTS)
-      {
-        EnterState(STATE_LOCAL);
-        return;
-      }
-
-      _channelRetryAt = millis() + CHANNEL_RETRY_DELAY_MS;
       return;
     }
-
-    _channelAttempts = 0;
-    _channelRetryAt = 0;
-  }
-
-  if (!_configResumed)
-  {
-    _configResumed = true;
-    _fanShouldRun = LoadStoredFanState();
-    _localControlled = false;
-
-    DEBUG_PRINT(String("Server reachable, resuming saved fan state ") + (_fanShouldRun ? "running" : "stopped"));
-    ApplyFanState(_fanShouldRun);
   }
 
   ReceiveCommands();
 
-  if ((millis() - _lastReportAt) < VENT_REPORT_INTERVAL_MS)
+  // The server sends the alarm state as soon as it accepts the session, so nothing received means it did not start.
+  if (!_configResumed)
   {
+    if (millis() >= _channelRetryAt)
+    {
+      DEBUG_PRINT("The server did not start the session");
+      data_channel::End();
+    }
+
     return;
   }
-  _lastReportAt = millis();
 
-  BuildPayload();
-
-  if (!data_channel::Send(_payload, VENT_PAYLOAD_LEN))
+  if (IsReportDue())
   {
-    DEBUG_PRINT("Vent report send failed");
+    SendReport();
   }
 }
 
@@ -471,6 +541,7 @@ void setup()
   fan_tachometer::Begin();
   temperature_sensor::Begin();
   vent_door::Begin();
+  vent_door::SetMovementHandler(ReportDoorMovement);
 
   if (!secret_store::begin())
   {
@@ -491,6 +562,7 @@ void loop()
   led_indicator::tick();
   temperature_sensor::Tick();
   fan_tachometer::Tick();
+  fan_jam_detector::Tick();
 
   switch (_state)
   {

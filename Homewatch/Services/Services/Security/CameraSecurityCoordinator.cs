@@ -226,7 +226,7 @@ namespace Homewatch.Core.Services.Security
             }
         }
 
-        public async Task ArmAsync(Guid cameraId, bool armed)
+        public async Task ArmAsync(Guid cameraId, bool armed, string userName)
         {
             await _deviceRepository.SetSecurityArmedAsync(cameraId, armed);
 
@@ -237,7 +237,7 @@ namespace Homewatch.Core.Services.Security
                 SuppressTamper(state);
             }
 
-            _alarmService.RemoveDevice(cameraId);
+            _alarmService.RemoveDevice(cameraId, userName);
             ClearMotionEvents(cameraId, state);
 
             NotifyStatusChanged(cameraId);

@@ -1,0 +1,188 @@
+@using Homewatch.Contracts.Dtos.VentFanDtos
+@inject IVentFanManagerService _ventFanManagerService
+@implements IDisposable
+
+<div class="vent-fan-card @GetCardClass()" @ondrop="() => OnDroppedOn.InvokeAsync(Fan)">
+    <div class="vent-fan-card-header">
+        @if (IsEditable)
+        {
+            <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" Class="vent-fan-card-grip" />
+        }
+        <MudText Typo="Typo.body1" Class="vent-fan-card-name" title="@Fan.Name">@Fan.Name</MudText>
+        @if (Fan.IsMaster)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Success" Class="ma-0">Master</MudChip>
+        }
+    </div>
+
+    <VentFanModelView DeviceId="Fan.DeviceId" Telemetry="_telemetry" FanType="Fan.FanType" IsOffline="IsOffline" Description="@($"{Fan.Name}: {GetStatus()}")" />
+
+    <div class="vent-fan-card-footer">
+        <div class="vent-fan-card-status">
+            <MudText Typo="Typo.body2" Color="@GetStatusColor()">@GetStatus()</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@GetDetails()</MudText>
+        </div>
+        @if (IsEditable)
+        {
+            <div class="vent-fan-card-actions">
+                @if (IsDoorJammed)
+                {
+                    <MudTooltip Text="Try again">
+                        <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" Color="Color.Warning" aria-label="@($"Try again with {Fan.Name}")" OnClick="() => OnRetry.InvokeAsync(Fan)" />
+                    </MudTooltip>
+                }
+                <MudIconButton Icon="@Icons.Material.Filled.Settings" Size="Size.Small" aria-label="@($"Configure {Fan.Name}")" OnClick="() => OnOpen.InvokeAsync(Fan)" />
+                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Class="vent-fan-card-move" Size="Size.Small" Dense="true" AriaLabel="@($"Move {Fan.Name}")" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                    @if (Fan.GroupId != null && !Fan.IsMaster)
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Filled.SwapHoriz" OnClick="() => OnMovedToFirstPlace.InvokeAsync(Fan)">Move to the first place</MudMenuItem>
+                    }
+                    @foreach (var group in Groups.Where(x => x.Id != Fan.GroupId))
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Filled.MeetingRoom" OnClick="() => OnMoved.InvokeAsync(group.Id)">Move to @group.Name</MudMenuItem>
+                    }
+                    @if (Fan.GroupId != null)
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Filled.RemoveCircleOutline" OnClick="() => OnMoved.InvokeAsync(null)">Remove from the room</MudMenuItem>
+                    }
+                </MudMenu>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private readonly TimeSpan _offlineAfter = TimeSpan.FromMinutes(2);
+
+    private VentFanPayloadDto? _telemetry;
+    private Timer? _refreshTimer;
+
+    [Parameter, EditorRequired]
+    public VentFanCardModel Fan { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public List<VentFanGroupDto> Groups { get; set; } = [];
+
+    [Parameter]
+    public bool IsEditable { get; set; }
+
+    [Parameter]
+    public EventCallback<VentFanCardModel> OnOpen { get; set; }
+
+    [Parameter]
+    public EventCallback<VentFanCardModel> OnDroppedOn { get; set; }
+
+    [Parameter]
+    public EventCallback<VentFanCardModel> OnMovedToFirstPlace { get; set; }
+
+    [Parameter]
+    public EventCallback<VentFanCardModel> OnRetry { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid?> OnMoved { get; set; }
+
+    private bool IsOffline => _telemetry == null || DateTime.UtcNow - _telemetry.LoggedTimeUTC > _offlineAfter;
+
+    private bool IsDoorMoving => _telemetry?.DoorState is VentDoorState.Opening or VentDoorState.Closing;
+
+    private bool IsDoorJammed => !IsOffline && !IsDoorMoving && _telemetry!.IsDoorPositionAbnormal;
+
+    private bool HasProblem => IsDoorJammed || (!IsOffline && !IsDoorMoving && _telemetry!.IsFanJammed);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ventFanManagerService.OnNewTelemetryAdded += OnNewTelemetry;
+
+        var latestTelemetry = await _ventFanManagerService.GetLatestTelemetryAsync(Fan.DeviceId, 1);
+
+        _telemetry ??= latestTelemetry.FirstOrDefault();
+
+        //notices a fan that stops reporting
+        _refreshTimer = new Timer(_ => _ = InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+    }
+
+    public void Dispose()
+    {
+        _ventFanManagerService.OnNewTelemetryAdded -= OnNewTelemetry;
+        _refreshTimer?.Dispose();
+    }
+
+    private void OnNewTelemetry(VentFanPayloadDto telemetry)
+    {
+        if (telemetry.DeviceId != Fan.DeviceId)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(() =>
+        {
+            _telemetry = telemetry;
+            StateHasChanged();
+        });
+    }
+
+    private string GetCardClass()
+    {
+        var classes = new List<string>();
+
+        if (HasProblem)
+        {
+            classes.Add("vent-fan-card-problem");
+        }
+
+        if (IsEditable)
+        {
+            classes.Add("vent-fan-card-editable camera-drag-handle");
+        }
+
+        return string.Join(' ', classes);
+    }
+
+    private string GetStatus()
+    {
+        return _telemetry switch
+        {
+            null => "Waiting for the first report",
+            _ when IsOffline => "Not reporting",
+            { DoorState: VentDoorState.Opening } => "Opening the door",
+            { DoorState: VentDoorState.Closing } => "Closing the door",
+            { IsDoorPositionAbnormal: true } => "Door jammed",
+            { IsFanJammed: true } => "Fan jammed",
+            { IsFanRunning: true } => "Running",
+            { DoorState: VentDoorState.Closed } => "Stopped",
+            _ => "Fan stopped, door not closed"
+        };
+    }
+
+    private Color GetStatusColor()
+    {
+        if (IsOffline)
+        {
+            return Color.Default;
+        }
+
+        if (HasProblem)
+        {
+            return Color.Error;
+        }
+
+        return _telemetry switch
+        {
+            { DoorState: VentDoorState.Opening or VentDoorState.Closing } => Color.Info,
+            { IsFanRunning: true } => Color.Success,
+            _ => Color.Default
+        };
+    }
+
+    private string GetDetails()
+    {
+        if (_telemetry == null || IsOffline)
+        {
+            return "Check its power and Wi-Fi";
+        }
+
+        var temperature = _telemetry.TemperatureCelsius is { } celsius ? $"{celsius:0.0} °C" : "No temperature";
+
+        return $"{temperature} · {_telemetry.FanRevolutionsPerMinute}\u00A0rpm";
+    }
+}

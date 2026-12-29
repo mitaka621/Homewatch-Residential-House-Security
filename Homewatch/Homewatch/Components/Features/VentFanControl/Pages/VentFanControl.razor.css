@@ -1,0 +1,172 @@
+.fan-page {
+    --fan-card-width: 240px;
+    --fan-card-height: 350px;
+    --fan-title-height: 42px;
+    container: fan-page / inline-size;
+}
+
+.fan-control {
+    display: grid;
+    gap: 20px;
+}
+
+.fan-control-title,
+.fan-control ::deep .fan-control-empty {
+    grid-column: 1 / -1;
+}
+
+.fan-control-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: var(--fan-title-height);
+}
+
+.fan-rooms {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 20px;
+    min-width: 0;
+}
+
+.fan-room-slot {
+    container: fan-room / inline-size;
+    min-width: 0;
+}
+
+.fan-control ::deep .fan-zone {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--fan-card-width)), 1fr));
+    column-gap: 16px;
+    border-radius: 16px;
+}
+
+.fan-control ::deep .fan-zone > * {
+    min-width: 0;
+    margin-bottom: 16px;
+}
+
+.fan-control ::deep .fan-room {
+    padding: 20px 20px 4px;
+    background: rgba(30, 30, 46, 0.6);
+    border: 1px solid rgba(119, 107, 231, 0.15);
+}
+
+.fan-control ::deep .fan-room > .room-header,
+.fan-control ::deep .fan-list > .fan-list-title {
+    grid-column: 1 / -1;
+}
+
+.fan-control ::deep .fan-list {
+    align-content: start;
+    min-height: 200px;
+    padding: 20px 20px 4px;
+    border: 1px dashed rgba(119, 107, 231, 0.4);
+}
+
+.fan-control-editable ::deep .fan-room::after {
+    content: "Drop a fan here";
+    display: grid;
+    place-items: center;
+    height: var(--fan-card-height);
+    margin-bottom: 16px;
+    border: 2px dashed rgba(119, 107, 231, 0.4);
+    border-radius: 16px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.fan-control ::deep .room-header + .mud-drop-item {
+    border-radius: 16px;
+    outline: 2px solid var(--mud-palette-success);
+}
+
+.fan-control-editable ::deep .fan-room:not(:has(> .mud-drop-item))::after {
+    border: 2px solid var(--mud-palette-success);
+}
+
+.fan-control ::deep .fan-list.fan-zone-can {
+    outline: 2px dashed var(--mud-palette-success);
+    outline-offset: -2px;
+}
+
+.fan-control-editable ::deep .fan-zone-can:not(:has(.fan-card-dragging))::after {
+    border: 2px dashed var(--mud-palette-success);
+    background: rgba(11, 186, 131, 0.08);
+    color: var(--mud-palette-success);
+}
+
+.fan-control ::deep .mud-drop-item[data-swap-target] {
+    border-radius: 16px;
+    outline: 2px dashed var(--mud-palette-success);
+    outline-offset: -2px;
+}
+
+.fan-control ::deep .fan-card-dragging > * {
+    opacity: 0.4;
+}
+
+@media not ((hover: hover) and (pointer: fine)) {
+    .fan-control-editable ::deep .fan-room::after {
+        display: none;
+    }
+}
+
+@container fan-room (min-width: 540px) {
+    .fan-control ::deep .fan-room {
+        grid-template-columns: repeat(auto-fill, var(--fan-card-width));
+    }
+
+    .fan-control ::deep .fan-room > .mud-drop-item {
+        height: var(--fan-card-height);
+    }
+}
+
+@container fan-room (min-width: 794px) {
+    .fan-control ::deep .fan-room {
+        grid-template-columns: 240px repeat(auto-fill, var(--fan-card-width));
+        min-height: calc(var(--fan-card-height) + 42px);
+    }
+
+    .fan-control ::deep .fan-room > .room-header {
+        grid-row: 1 / span 50;
+        grid-column: 1;
+    }
+}
+
+@container fan-page (min-width: 540px) {
+    .fan-control ::deep .fan-list {
+        grid-template-columns: repeat(auto-fill, var(--fan-card-width));
+    }
+
+    .fan-control ::deep .fan-list > .mud-drop-item {
+        height: var(--fan-card-height);
+    }
+}
+
+@container fan-page (min-width: 860px) {
+    .fan-control {
+        grid-template-columns: minmax(0, 1fr) 288px;
+    }
+
+    .fan-control-unassigned {
+        position: sticky;
+        top: calc(var(--mud-appbar-height) + 16px);
+        align-self: start;
+    }
+
+    .fan-control ::deep .fan-list {
+        height: calc(100vh - var(--mud-appbar-height) - var(--fan-title-height) - 52px);
+        padding-right: 8px;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+    }
+}
+
+@container fan-page (min-width: 1360px) {
+    .fan-control {
+        grid-template-columns: minmax(0, 1fr) 544px;
+    }
+}

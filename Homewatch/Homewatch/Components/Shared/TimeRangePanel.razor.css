@@ -56,6 +56,23 @@
     background: transparent;
 }
 
+.time-range-custom ::deep .time-range-marked-day {
+    position: relative;
+}
+
+.time-range-custom ::deep .time-range-marked-day::before {
+    content: "";
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--mud-palette-success);
+    box-shadow: 0 0 0 2px var(--mud-palette-surface);
+    transform: translateX(-50%);
+}
+
 .time-range-times {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

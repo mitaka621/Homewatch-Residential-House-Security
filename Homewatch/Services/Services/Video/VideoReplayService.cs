@@ -203,6 +203,11 @@ namespace Homewatch.Core.Services.Video
             await Task.WhenAll(FfmpegTasks);
         }
 
+        public Task<HashSet<DateTime>> GetFootageTimesAsync(List<Guid> cameraIds, DateTime startUtc, DateTime endUtc)
+        {
+            return _videoChunkRepository.GetFootageTimesAsync(cameraIds, startUtc, endUtc);
+        }
+
         public async Task<double> GetTotalVideoChinksSizeInGBAsync()
         {
             var chunksInMB = await _videoChunkRepository.GetTotalVideoChinksSizeInMBAsync();

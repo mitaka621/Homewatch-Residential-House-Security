@@ -13,6 +13,8 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         Task<List<VideoChunkShortInfoDto>> GetExportTimelineSegmentsAsync(Guid cameraId, DateTime startTime, DateTime endTime, Guid? sourceTargetId);
 
+        Task<HashSet<DateTime>> GetFootageTimesAsync(List<Guid> cameraIds, DateTime startUtc, DateTime endUtc);
+
         Task<double> GetTotalVideoChinksSizeInGBAsync();
 
         Task<List<RecordedVideoHourDto>> GetRecordedVideoPerHourAsync(DateTime startUtc);

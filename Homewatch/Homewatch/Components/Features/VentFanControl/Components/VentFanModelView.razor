@@ -1,0 +1,104 @@
+@using Homewatch.Contracts.Dtos.VentFanDtos
+@inject IJSRuntime _jsRuntime
+@inject ILogger<VentFanModelView> _logger
+@implements IAsyncDisposable
+
+<div class="vent-fan-model @(IsOffline ? "vent-fan-model-offline" : string.Empty)">
+    @if (_isUnavailable)
+    {
+        <MudIcon Icon="@Icons.Material.Filled.HeatPump" Class="vent-fan-model-fallback" />
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">This browser cannot show the 3D model.</MudText>
+    }
+    else
+    {
+        <canvas @ref="_canvas" role="img" aria-label="@Description"></canvas>
+    }
+</div>
+
+@code {
+    private const string _scriptPath = "js/ventFanView.js";
+    private const string _modelPath = "models/vent-fan.glb";
+
+    private ElementReference _canvas;
+    private IJSObjectReference? _script;
+    private (VentFanPayloadDto? Telemetry, VentFanType FanType, bool IsOffline) _shownState;
+    private bool _isUnavailable;
+
+    [Parameter, EditorRequired]
+    public Guid DeviceId { get; set; }
+
+    [Parameter, EditorRequired]
+    public VentFanPayloadDto? Telemetry { get; set; }
+
+    [Parameter]
+    public VentFanType FanType { get; set; }
+
+    [Parameter]
+    public bool IsOffline { get; set; }
+
+    [Parameter]
+    public string? Description { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                _shownState = (Telemetry, FanType, IsOffline);
+
+                var script = await _jsRuntime.InvokeAsync<IJSObjectReference>("import", $"./{Assets[_scriptPath]}");
+
+                await script.InvokeVoidAsync("attach", _canvas, DeviceId, $"/{Assets[_modelPath]}", GetState());
+                _script = script;
+            }
+
+            if (_script == null || _shownState == (Telemetry, FanType, IsOffline))
+            {
+                return;
+            }
+
+            _shownState = (Telemetry, FanType, IsOffline);
+            await _script.InvokeVoidAsync("update", DeviceId, GetState());
+        }
+        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        {
+        }
+        catch (JSException exception)
+        {
+            _logger.LogWarning(exception, "The 3D model of a vent fan could not be shown");
+            _isUnavailable = true;
+            StateHasChanged();
+        }
+    }
+
+    private object GetState()
+    {
+        return new
+        {
+            DoorState = (Telemetry?.DoorState ?? VentDoorState.Closed).ToString(),
+            IsDoorJammed = Telemetry is { IsDoorPositionAbnormal: true, DoorState: not (VentDoorState.Opening or VentDoorState.Closing) },
+            IsLimitSwitchEngaged = Telemetry?.IsLimitSwitchEngaged ?? true,
+            IsFanRunning = Telemetry?.IsFanRunning ?? false,
+            IsFanJammed = Telemetry?.IsFanJammed ?? false,
+            IsIntake = FanType == VentFanType.Intake,
+            IsOffline
+        };
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_script == null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _script.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

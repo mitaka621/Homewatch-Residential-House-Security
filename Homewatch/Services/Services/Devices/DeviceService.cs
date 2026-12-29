@@ -189,10 +189,27 @@ namespace Homewatch.Core.Services.Devices
                             }).ToList());
                         break;
                     case DeviceTypeCategories.VentFan:
-                        var ventFans = await _ventFanRepository.GetAllVentFansWithTypeAsync(filterModel);
+                        var ventFans = await _ventFanRepository.GetAllVentFansWithTypeAndLatestTelemetryAsync(filterModel);
 
                         result.VentFans = ventFans.GroupBy(x => x.DeviceType)
-                            .ToDictionary(g => _mapper.Map<DeviceTypeDisplayModel>(g.Key!), g => g.Select(x => _mapper.Map<DeviceDisplayModel>(x)).ToList());
+                            .ToDictionary(g => _mapper.Map<DeviceTypeDisplayModel>(g.Key!), g => g.Select(x => new VentFanDisplayModel()
+                            {
+                                FanType = x.FanType,
+                                DoorState = x.LatestTelemetry?.DoorState,
+                                IsDoorPositionAbnormal = x.LatestTelemetry?.IsDoorPositionAbnormal ?? false,
+                                IsFanRunning = x.LatestTelemetry?.IsFanRunning,
+                                IsFanJammed = x.LatestTelemetry?.IsFanJammed ?? false,
+                                FanRevolutionsPerMinute = x.LatestTelemetry?.FanRevolutionsPerMinute,
+                                TemperatureCelsius = x.LatestTelemetry?.TemperatureCelsius,
+                                LatestCommunicationTime = x.LatestTelemetry?.LoggedTimeUTC,
+                                CreatedAt = x.CreatedAt,
+                                Fingerprint = x.Fingerprint,
+                                Id = x.Id,
+                                Ipv4Address = x.Ipv4Address,
+                                Name = x.Name,
+                                PairStatus = x.PairStatus,
+                                UpdatedAt = x.UpdatedAt
+                            }).ToList());
                         break;
                     default:
                         throw new NotImplementedException($"Device category {category} is not implemented in GetAllDevicesByTypeAsync.");
@@ -209,7 +226,7 @@ namespace Homewatch.Core.Services.Devices
             return _mapper.Map<List<CameraDisplayModel>>(result);
         }
 
-        public async Task ChangeStatusAndInvalidateCameraAsync(Guid cameraId, DevicePairStatus newStatus)
+        public async Task ChangeStatusAndInvalidateCameraAsync(Guid cameraId, DevicePairStatus newStatus, string userName)
         {
             var result = await _deviceRepository.SetDeviceStatusAsync(cameraId, newStatus);
 
@@ -225,7 +242,7 @@ namespace Homewatch.Core.Services.Devices
 
             if (newStatus == DevicePairStatus.Removed)
             {
-                _alarmService.RemoveDevice(cameraId);
+                _alarmService.RemoveDevice(cameraId, userName);
             }
         }
 
@@ -247,10 +264,10 @@ namespace Homewatch.Core.Services.Devices
             return await _deviceRepository.GetDeviceNameAsync(deviceId);
         }
 
-        public async Task<bool> DeleteDeviceAsync(Guid deviceId)
+        public async Task<bool> DeleteDeviceAsync(Guid deviceId, string userName)
         {
             InvalidateCamera(deviceId);
-            _alarmService.RemoveDevice(deviceId);
+            _alarmService.RemoveDevice(deviceId, userName);
             return await _deviceRepository.DeleteDeviceAsync(deviceId);
         }
 

@@ -61,6 +61,7 @@ namespace Homewatch.Extensions
             services.AddSingleton<IDeviceTelemetryRepository, SmokeAlarmTelemetryRepository>();
             services.AddSingleton<IDeviceTelemetryRepository, WaterLeakTelemetryRepository>();
             services.AddSingleton<IDeviceTelemetryRepository, EnvironmentTelemetryRepository>();
+            services.AddSingleton<IDeviceTelemetryRepository, VentFanTelemetryRepository>();
             services.AddSingleton<IDevicePreProvisionService, DevicePreProvisionService>();
             services.AddSingleton<IDeviceService, DeviceService>();
             services.AddSingleton<IDeviceRepository, DeviceRepository>();
@@ -105,7 +106,14 @@ namespace Homewatch.Extensions
             services.AddSingleton<IEnvironmentTelemetryRepository, EnvironmentTelemetryRepository>();
             services.AddSingleton<IEnvironmentSensorConfigurationService, EnvironmentSensorConfigurationService>();
             services.AddSingleton<IEnvironmentSensorRepository, EnvironmentSensorRepository>();
+            services.AddSingleton<IVentFanManagerService, VentFanManagerService>();
+            services.AddSingleton<IVentFanTelemetryRepository, VentFanTelemetryRepository>();
+            services.AddSingleton<IVentFanConfigurationService, VentFanConfigurationService>();
+            services.AddSingleton<IVentFanConfigurationRepository, VentFanConfigurationRepository>();
             services.AddSingleton<IVentFanRepository, VentFanRepository>();
+            services.AddSingleton<IVentFanGroupService, VentFanGroupService>();
+            services.AddSingleton<IVentFanGroupControlService, VentFanGroupControlService>();
+            services.AddSingleton<IVentFanGroupRepository, VentFanGroupRepository>();
             services.AddSingleton<IEnvironmentAlertEvaluator, EnvironmentAlertEvaluator>();
             services.AddSingleton<ISecureHandshake, SecureHandshake>();
             services.AddSingleton<IRemoteStorageTargetRepository, RemoteStorageTargetRepository>();
@@ -135,6 +143,7 @@ namespace Homewatch.Extensions
             services.AddSingleton<IDeviceSessionHandler, SmokeAlarmSessionHandler>();
             services.AddSingleton<IDeviceSessionHandler, WaterLeakSessionHandler>();
             services.AddSingleton<IDeviceSessionHandler, EnvironmentSensorSessionHandler>();
+            services.AddSingleton<IDeviceSessionHandler, VentFanSessionHandler>();
 
             services.AddSingleton<IAlarmService, AlarmService>();
 

@@ -20,6 +20,8 @@ namespace Homewatch.Contracts.Constants
 
         public const string Replay = "/replay";
 
+        public const string VentFanControl = "/fans";
+
         public const string AllDevicesConfig = "/allDevicesConfig";
 
         public const string DeviceConfigTemplate = _deviceConfigBase + "/{DeviceId:guid}";

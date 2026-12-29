@@ -52,6 +52,29 @@ namespace Homewatch.Infrastructure.Repositories
             return result;
         }
 
+        public async Task<HashSet<DateTime>> GetFootageTimesAsync(List<Guid> cameraIds, DateTime startUtc, DateTime endUtc)
+        {
+            int footagePeriodMinutes = 15;
+
+            await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+            var periods = await db.VideoChunks
+                .Where(x => cameraIds.Contains(x.DeviceId) && x.ChunkEndTime > startUtc && x.ChunkStartTime < endUtc)
+                .Where(x => !x.IsDeletedFromLocalStorage || x.VideoChunkReplications.Any(y => !y.IsDeleted && y.RemoteStorageTarget.IsSyncEnabled))
+                .Select(x => new
+                {
+                    Start = EF.Functions.DateDiffMinute(startUtc, x.ChunkStartTime < startUtc ? startUtc : x.ChunkStartTime) / footagePeriodMinutes,
+                    End = EF.Functions.DateDiffMinute(startUtc, (x.ChunkEndTime > endUtc ? endUtc : x.ChunkEndTime).AddMilliseconds(-1)) / footagePeriodMinutes
+                })
+                .Distinct()
+                .ToListAsync();
+
+            return periods
+                .SelectMany(x => new[] { x.Start, x.End })
+                .Select(x => startUtc.AddMinutes(x * footagePeriodMinutes))
+                .ToHashSet();
+        }
+
         public async Task<double> GetTotalVideoChinksSizeInMBAsync()
         {
             await using var db = await _dbContextFactory.CreateDbContextAsync();

@@ -55,5 +55,7 @@ namespace Homewatch.Infrastructure.Data.Entities
         public List<WaterLeakTelemetry>? WaterLeakTelemetries { get; set; }
 
         public List<EnvironmentTelemetry>? EnvironmentTelemetries { get; set; }
+
+        public List<VentFanTelemetry>? VentFanTelemetries { get; set; }
     }
 }

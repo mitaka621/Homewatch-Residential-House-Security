@@ -1,0 +1,83 @@
+.vent-fan-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #2a2a40 0%, #232336 100%);
+    border: 1px solid rgba(119, 107, 231, 0.2);
+    transition: border-color 0.2s ease;
+}
+
+.vent-fan-card-editable {
+    cursor: grab;
+}
+
+.vent-fan-card-editable:active {
+    cursor: grabbing;
+}
+
+.vent-fan-card-editable:hover {
+    border-color: rgba(119, 107, 231, 0.6);
+}
+
+.vent-fan-card-problem,
+.vent-fan-card-problem:hover {
+    border-color: var(--mud-palette-error);
+}
+
+.vent-fan-card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 8px 14px 8px 16px;
+}
+
+.vent-fan-card-header ::deep .vent-fan-card-grip {
+    flex: none;
+    opacity: 0.6;
+}
+
+.vent-fan-card-header ::deep .vent-fan-card-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vent-fan-card-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 60px;
+    padding: 8px 8px 10px 16px;
+}
+
+.vent-fan-card-status {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.vent-fan-card-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .vent-fan-card-editable .vent-fan-card-header {
+        padding-left: 10px;
+    }
+
+    .vent-fan-card-actions ::deep .vent-fan-card-move {
+        display: none;
+    }
+}
+
+@media not ((hover: hover) and (pointer: fine)) {
+    .vent-fan-card-header ::deep .vent-fan-card-grip {
+        display: none;
+    }
+}

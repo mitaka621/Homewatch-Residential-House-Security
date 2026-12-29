@@ -7,6 +7,18 @@ namespace vent_door
   static AccelStepper _stepper1(AccelStepper::FULL4WIRE, DOOR_M1_IN1_PIN, DOOR_M1_IN3_PIN, DOOR_M1_IN2_PIN, DOOR_M1_IN4_PIN);
   static AccelStepper _stepper2(AccelStepper::FULL4WIRE, DOOR_M2_IN1_PIN, DOOR_M2_IN3_PIN, DOOR_M2_IN2_PIN, DOOR_M2_IN4_PIN);
   static VentState _state = VentState::Unknown;
+  static bool _isPositionAbnormal = false;
+  static MovementHandler _movementHandler = nullptr;
+
+  static void AnnounceMovement(VentState movement)
+  {
+    _state = movement;
+
+    if (_movementHandler != nullptr)
+    {
+      _movementHandler();
+    }
+  }
 
   static void Engage(float maxSpeed, float acceleration)
   {
@@ -36,7 +48,7 @@ namespace vent_door
     _stepper2.moveTo(-steps);
   }
 
-  static bool IsAtClosedStop()
+  bool IsLimitSwitchPressed()
   {
     return digitalRead(DOOR_LIMIT_SWITCH_PIN) == LOW;
   }
@@ -47,6 +59,11 @@ namespace vent_door
     Release();
   }
 
+  void SetMovementHandler(MovementHandler handler)
+  {
+    _movementHandler = handler;
+  }
+
   bool Close()
   {
     if (_state == VentState::Closed)
@@ -54,7 +71,7 @@ namespace vent_door
       return true;
     }
 
-    _state = VentState::Closing;
+    AnnounceMovement(VentState::Closing);
     Engage(DOOR_CLOSE_MAX_SPEED, DOOR_CLOSE_ACCELERATION);
     MoveDown(DOOR_MAX_CLOSE_STEPS);
 
@@ -63,7 +80,7 @@ namespace vent_door
       _stepper1.run();
       _stepper2.run();
 
-      if (!IsAtClosedStop())
+      if (!IsLimitSwitchPressed())
       {
         continue;
       }
@@ -72,13 +89,17 @@ namespace vent_door
       _stepper1.setCurrentPosition(0);
       _stepper2.setCurrentPosition(0);
       _state = VentState::Closed;
+      _isPositionAbnormal = false;
 
       DEBUG_PRINT("Door closed and calibrated");
       return true;
     }
 
     Release();
+    _stepper1.setCurrentPosition(0);
+    _stepper2.setCurrentPosition(0);
     _state = VentState::Unknown;
+    _isPositionAbnormal = true;
 
     DEBUG_PRINT("Failsafe reached, the door never touched the limit switch");
     return false;
@@ -96,7 +117,7 @@ namespace vent_door
       return false;
     }
 
-    _state = VentState::Opening;
+    AnnounceMovement(VentState::Opening);
     Engage(DOOR_OPEN_MAX_SPEED, DOOR_OPEN_ACCELERATION);
     MoveUp(DOOR_OPEN_STEPS);
 
@@ -107,6 +128,16 @@ namespace vent_door
     }
 
     Release();
+    _isPositionAbnormal = IsLimitSwitchPressed();
+
+    if (_isPositionAbnormal)
+    {
+      _state = VentState::Unknown;
+
+      DEBUG_PRINT("The door still touches the limit switch after opening");
+      return false;
+    }
+
     _state = VentState::Open;
 
     DEBUG_PRINT("Door opened");
@@ -116,5 +147,10 @@ namespace vent_door
   VentState State()
   {
     return _state;
+  }
+
+  bool IsPositionAbnormal()
+  {
+    return _isPositionAbnormal;
   }
 }

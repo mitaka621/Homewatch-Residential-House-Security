@@ -4,12 +4,14 @@
 namespace fan_tachometer
 {
   static volatile uint32_t _pulseCount = 0;
+  static volatile unsigned long _lastPulseAt = 0;
   static unsigned long _lastSampleAt = 0;
   static uint16_t _rpm = 0;
 
   static void IRAM_ATTR OnPulse()
   {
     _pulseCount++;
+    _lastPulseAt = millis();
   }
 
   void Begin()
@@ -41,5 +43,10 @@ namespace fan_tachometer
   uint16_t Rpm()
   {
     return _rpm;
+  }
+
+  unsigned long LastPulseAt()
+  {
+    return _lastPulseAt;
   }
 }

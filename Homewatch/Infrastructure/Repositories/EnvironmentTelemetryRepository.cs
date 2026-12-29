@@ -10,8 +10,6 @@ namespace Homewatch.Infrastructure.Repositories
 {
     public class EnvironmentTelemetryRepository : IEnvironmentTelemetryRepository, IDeviceTelemetryRepository
     {
-        private const int _deletionBatchSize = 10000;
-
         private readonly IDbContextFactory<HomewatchDBContext> _dbContextFactory;
         private readonly IMapper _mapper;
 
@@ -43,22 +41,9 @@ namespace Homewatch.Infrastructure.Repositories
         {
             await using var db = await _dbContextFactory.CreateDbContextAsync();
 
-            var deletedCount = 0;
-            int batchCount;
-
-            do
-            {
-                batchCount = await db.EnvironmentTelemetry
-                    .Where(x => x.DeviceId == deviceId && x.LoggedTimeUTC < cutoffUtc)
-                    .OrderBy(x => x.LoggedTimeUTC)
-                    .Take(_deletionBatchSize)
-                    .ExecuteDeleteAsync();
-
-                deletedCount += batchCount;
-            }
-            while (batchCount == _deletionBatchSize);
-
-            return deletedCount;
+            return await db.EnvironmentTelemetry
+                .Where(x => x.DeviceId == deviceId && x.LoggedTimeUTC < cutoffUtc)
+                .ExecuteDeleteAsync();
         }
 
         public async Task<bool> SaveTelemetryAsync(EnvironmentSensorPayloadDto payload)

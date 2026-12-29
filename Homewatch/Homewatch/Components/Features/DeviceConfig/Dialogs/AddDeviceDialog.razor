@@ -5,6 +5,7 @@
 @inject IDialogService _dialogService
 @inject ISnackbar _snackbar
 @inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@inject AuthenticationStateProvider _authenticationStateProvider
 
 <MudDialog ContentStyle="@GetContentStyle()">
     <DialogContent>
@@ -156,7 +157,8 @@
         {
             if (model.DeviceId.HasValue)
             {
-                var deleted = await _devicePreProvisionService.CancelPairingAndDeleteDeviceAsync(model.DeviceId.Value);
+                var authenticationState = await _authenticationStateProvider.GetAuthenticationStateAsync();
+                var deleted = await _devicePreProvisionService.CancelPairingAndDeleteDeviceAsync(model.DeviceId.Value, AuthHelper.GetLoggedUserName(authenticationState.User));
 
                 if (!deleted)
                 {

@@ -9,4 +9,6 @@ namespace fan_relay
   void SetActive(bool active);
 
   bool IsActive();
+
+  unsigned long ActiveSince();
 }

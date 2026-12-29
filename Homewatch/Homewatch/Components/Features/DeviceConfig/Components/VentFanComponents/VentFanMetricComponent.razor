@@ -1,0 +1,85 @@
+@using Homewatch.Contracts.Dtos.VentFanDtos
+@inject IVentFanManagerService _ventFanManagerService
+
+<div class="vent-fan-metric">
+    <div class="vent-fan-metric-header">
+        <MudIcon Icon="@Icon" Color="Color.Primary" />
+        <MudText Typo="Typo.h6">@Name</MudText>
+        <span class="vent-fan-metric-value">
+            @(GetLatestValue()?.ToString($"F{DecimalPlaces}") ?? "-") <span class="vent-fan-metric-unit">@Unit</span>
+        </span>
+    </div>
+
+    <SmoothLineChart @ref="_historyChart" Title="History" Series="_history" Size="ChartSize.Small" IsInline="true" OnTimeRangeChanged="LoadHistoryAsync" />
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid DeviceId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Icon { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Unit { get; set; } = string.Empty;
+
+    [Parameter]
+    public int DecimalPlaces { get; set; }
+
+    [Parameter, EditorRequired]
+    public Func<VentFanPayloadDto, double?> GetValue { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public VentFanPayloadDto? Telemetry { get; set; }
+
+    private readonly TimeSpan _maximumGap = TimeSpan.FromMinutes(2);
+
+    private SmoothLineChart? _historyChart;
+    private List<SmoothLineChartSeries> _history = [];
+    private VentFanPayloadDto? _newestTelemetry;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Telemetry == null || ReferenceEquals(Telemetry, _newestTelemetry))
+        {
+            return;
+        }
+
+        _newestTelemetry = Telemetry;
+
+        if (_historyChart != null)
+        {
+            await _historyChart.AppendAsync(Telemetry.LoggedTimeUTC, [GetValue(Telemetry)]);
+        }
+    }
+
+    private async Task LoadHistoryAsync(TimeRange timeRange)
+    {
+        var points = new List<SmoothLineChartPoint>();
+
+        await foreach (var telemetry in _ventFanManagerService.GetTelemetryHistoryAsync(DeviceId, timeRange.StartUtc, timeRange.EndUtc))
+        {
+            points.Add(new SmoothLineChartPoint(MiscUtilities.GetUnixMilliseconds(telemetry.LoggedTimeUTC), GetValue(telemetry)));
+        }
+
+        _history =
+        [
+            new SmoothLineChartSeries
+            {
+                Name = Name,
+                Unit = Unit,
+                DecimalPlaces = DecimalPlaces,
+                MaximumGap = _maximumGap,
+                Points = points
+            }
+        ];
+    }
+
+    private double? GetLatestValue()
+    {
+        return Telemetry == null ? null : GetValue(Telemetry);
+    }
+}

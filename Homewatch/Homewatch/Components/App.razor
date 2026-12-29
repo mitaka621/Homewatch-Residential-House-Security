@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
     <link href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" rel="stylesheet" />
     <link href="@Assets["_content/CodeBeam.MudBlazor.Extensions/MudExtensions.min.css"]" rel="stylesheet" />
-    <ImportMap />
+    <ImportMap ImportMapDefinition="_importMap" />
     <link rel="icon" type="image/png" href="favicon.png" />
     <HeadOutlet @rendermode="@RenderMode.InteractiveServer" />
 </head>
@@ -40,6 +40,7 @@
     <script src="@Assets["js/smoothLineChart.js"]"></script>
     <script src="@Assets["js/barChart.js"]"></script>
     <script src="@Assets["js/previewVideo.js"]"></script>
+    <script src="@Assets["js/fanSwapHighlight.js"]"></script>
     <script>
         window.showSubmitOverlay = () => {
             const overlay = document.getElementById('submit-overlay');
@@ -107,3 +108,17 @@
         to { transform: rotate(360deg); }
     }
 </style>
+
+@code {
+    private ImportMapDefinition _importMap = null!;
+
+    protected override void OnInitialized()
+    {
+        var libraries = new Dictionary<string, string>
+        {
+            ["three"] = $"./{Assets["js/Libraries/three/three.module.js"]}"
+        };
+
+        _importMap = ImportMapDefinition.Combine(ImportMapDefinition.FromResourceCollection(Assets), new ImportMapDefinition(libraries, null, null));
+    }
+}

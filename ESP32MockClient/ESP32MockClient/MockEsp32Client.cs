@@ -1,5 +1,7 @@
-using ESP32MockClient.Models;
+using ESP32MockClient.Configuration;
 using ESP32MockClient.Services;
+using MockDeviceConnection.Models;
+using MockDeviceConnection.Services;
 
 namespace ESP32MockClient;
 
@@ -15,7 +17,7 @@ public class MockEsp32Client : IDisposable
     public MockEsp32Client()
     {
         _frameLoader = new VideoFrameLoader();
-        _preprovisionService = new PreprovisionClientService();
+        _preprovisionService = new PreprovisionClientService(MockClientConfiguration.ServerHttpsPort, Console.WriteLine);
         _secureSessionService = new SecureSessionService(_frameLoader);
     }
 

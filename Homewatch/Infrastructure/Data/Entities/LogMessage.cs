@@ -5,6 +5,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Homewatch.Infrastructure.Data.Entities
 {
     [Index(nameof(TimestampUTC))]
+    [Index(nameof(Category))]
     public class LogMessage
     {
         public const int MaxCategoryLength = 100;

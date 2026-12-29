@@ -7,6 +7,7 @@
 @inject ICameraStatusNotifier _statusNotifier
 @inject ICameraLiveTelemetry _liveTelemetry
 @inject IAlarmService _alarmService
+@inject AuthenticationStateProvider _authenticationStateProvider
 @inject IDialogService _dialogService
 @inject IAdminAuthorizationGuard _adminAuthorizationGuard
 
@@ -82,7 +83,7 @@
         </MudStack>   
         @if (_status.AlarmActive)
         {
-            <MudButton Color="Color.Error" Variant="Variant.Filled" Size="Size.Small" StartIcon="@Icons.Material.Filled.NotificationsOff" OnClick="ResetAlarm">
+            <MudButton Color="Color.Error" Variant="Variant.Filled" Size="Size.Small" StartIcon="@Icons.Material.Filled.NotificationsOff" OnClick="ResetAlarmAsync">
                 Reset
             </MudButton>
         }
@@ -179,9 +180,11 @@
         await _dialogService.ShowAsync<SecurityTelemetryDialog>("Camera Security", parameters, options);
     }
 
-    private void ResetAlarm()
+    private async Task ResetAlarmAsync()
     {
-        _alarmService.ResetAll();
+        var authenticationState = await _authenticationStateProvider.GetAuthenticationStateAsync();
+
+        _alarmService.ResetAll(AuthHelper.GetLoggedUserName(authenticationState.User));
     }
 
     private async Task OpenConfigDialog()

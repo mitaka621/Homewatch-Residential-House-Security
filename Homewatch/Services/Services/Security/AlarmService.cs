@@ -71,23 +71,23 @@ namespace Homewatch.Core.Services.Security
             return true;
         }
 
-        public void ResetAll()
+        public void ResetAll(string userName)
         {
             lock (_alarmLock)
             {
                 _devicesRaisedTheAlarm = new HashSet<Guid>();
 
-                ResetDevices();
+                ResetDevices(userName);
             }
         }
 
-        public void RemoveDevice(Guid deviceId)
+        public void RemoveDevice(Guid deviceId, string userName)
         {
             lock (_alarmLock)
             {
                 if (_devicesRaisedTheAlarm.Remove(deviceId) && _devicesRaisedTheAlarm.Count == 0)
                 {
-                    ResetDevices();
+                    ResetDevices(userName);
                 }
             }
         }
@@ -102,13 +102,13 @@ namespace Homewatch.Core.Services.Security
             }
         }
 
-        private void ResetDevices()
+        private void ResetDevices(string userName)
         {
             _deviceCommandDispatcher.EnqueueAlarmCommandForAllDevices(AlarmCommand.ResetSecurityAlarm);
 
             NotifyHandlers(AlarmStopped);
 
-            PushNotificationForAlarmReset();
+            PushNotificationForAlarmReset(userName);
         }
 
         private void NotifyHandlers(Action<Guid>? handlers, Guid deviceId)
@@ -160,11 +160,11 @@ namespace Homewatch.Core.Services.Security
             });
         }
 
-        private void PushNotificationForAlarmReset()
+        private void PushNotificationForAlarmReset(string userName)
         {
             _ = _notificationService.PushNotificationToAllUsersAsync(new CreateNotificationDto()
             {
-                Name = $"Alarm Reset",
+                Name = $"Alarm reset by - {userName}",
                 Description = "The alarm was stopped for all devices.",
                 Icon = @Icons.Material.Filled.NotificationsOff,
                 IconColor = Color.Warning,

@@ -1,0 +1,315 @@
+@using Homewatch.Components.Features.DeviceConfig.Components.VentFanComponents
+@using Homewatch.Contracts.Dtos.VentFanDtos
+@inject IVentFanManagerService _ventFanManagerService
+@inject IVentFanConfigurationService _ventFanConfigurationService
+@inject IAlarmService _alarmService
+@inject AuthenticationStateProvider _authenticationStateProvider
+@inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@implements IDisposable
+
+<MudText Typo="Typo.h4" Class="mb-3">Configure device</MudText>
+
+<div class="vent-fan-layout">
+    <div class="vent-fan-dashboard">
+        <div class="vent-fan-status @GetStatusClass()">
+            <MudIcon Icon="@Icons.Material.Filled.HeatPump" Style="font-size: 2.5rem;" />
+            <div class="vent-fan-status-text">
+                <MudText Typo="Typo.h5">@GetStatusTitle()</MudText>
+                <MudText Typo="Typo.body2">@GetStatusDetails()</MudText>
+            </div>
+            @if (_telemetry != null)
+            {
+                <MudText Typo="Typo.caption">Last report <ElapsedTime StartTimeUTC="_telemetry.LoggedTimeUTC" /></MudText>
+            }
+        </div>
+
+        @foreach (var problem in GetDeviceProblems())
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@problem</MudAlert>
+        }
+
+        <div class="vent-fan-readings">
+            <div class="vent-fan-reading">
+                <MudIcon Icon="@(_telemetry?.DoorState == VentDoorState.Closed ? Icons.Material.Filled.DoorFront : Icons.Material.Filled.MeetingRoom)" Color="GetDoorColor()" />
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Door</MudText>
+                    <MudText Typo="Typo.h6">@(_telemetry == null ? "-" : MiscUtilities.GetDisplayNameAttributeValue(_telemetry.DoorState))</MudText>
+                </div>
+            </div>
+            <div class="vent-fan-reading">
+                <MudIcon Icon="@(_telemetry?.IsLimitSwitchEngaged == true ? Icons.Material.Filled.RadioButtonChecked : Icons.Material.Filled.RadioButtonUnchecked)" Color="@(_telemetry?.IsLimitSwitchEngaged == true ? Color.Success : Color.Default)" />
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Limit switch</MudText>
+                    <MudText Typo="Typo.h6">@GetReading(x => x.IsLimitSwitchEngaged, "Engaged", "Not engaged")</MudText>
+                </div>
+            </div>
+            <div class="vent-fan-reading">
+                <MudIcon Icon="@Icons.Material.Filled.Air" Color="@(_telemetry?.IsFanRunning == true ? Color.Success : Color.Default)" />
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">Fan</MudText>
+                    <MudText Typo="Typo.h6">@GetReading(x => x.IsFanRunning, "On", "Off")</MudText>
+                </div>
+            </div>
+        </div>
+
+        <div class="vent-fan-metrics">
+            <VentFanMetricComponent DeviceId="VentFanId" Name="Temperature" Icon="@Icons.Material.Filled.Thermostat" Unit="°C" DecimalPlaces="1" GetValue="x => x.TemperatureCelsius" Telemetry="_telemetry" />
+            <VentFanMetricComponent DeviceId="VentFanId" Name="Fan speed" Icon="@Icons.Material.Filled.Speed" Unit="rpm" GetValue="x => x.FanRevolutionsPerMinute" Telemetry="_telemetry" />
+        </div>
+    </div>
+
+    <div class="vent-fan-panel">
+        <MudTextField @bind-Value="_configurationModel.DeviceName"
+                      @bind-Value:after="OnConfigurationChanged"
+                      Immediate="true"
+                      DebounceInterval="500"
+                      Variant="Variant.Outlined"
+                      For="() => _configurationModel.DeviceName" />
+
+        <MudText Typo="Typo.subtitle1" Color="Color.Primary" Class="mt-3 mb-2">Fan type</MudText>
+        <MudToggleGroup T="VentFanType" SelectionMode="SelectionMode.SingleSelection" @bind-Value="_configurationModel.FanType" @bind-Value:after="OnConfigurationChanged" Color="Color.Primary" FixedContent CheckMark="true" Delimiters="false" aria-label="Fan type">
+            <MudToggleItem Value="VentFanType.Intake" Text="Intake" />
+            <MudToggleItem Value="VentFanType.Exhaust" Text="Exhaust" />
+        </MudToggleGroup>
+
+        @foreach (var error in _validationErrors)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">Not saved. @error</MudAlert>
+        }
+
+        <MudText Typo="Typo.subtitle1" Color="Color.Primary" Class="mt-3 mb-2">Device</MudText>
+
+        <div class="vent-fan-device">
+            <DeviceSectionComponent Title="Alarm" Status="@(_isAlarmActive ? "Sounding" : null)" StatusColor="Color.Error">
+                <ChildContent>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @(_isAlarmActive ? "The buzzers of all devices are sounding." : "Sounds the buzzers of all devices that have one.")
+                    </MudText>
+                </ChildContent>
+                <Actions>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.NotificationsActive" OnClick="TriggerAlarm">Test alarm</MudButton>
+                    <MudButton Size="Size.Small" Disabled="!_isAlarmActive" Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.NotificationsOff" OnClick="ResetAlarmAsync">Reset alarm</MudButton>
+                </Actions>
+            </DeviceSectionComponent>
+
+            <DeviceSectionComponent Title="Board">
+                <DeviceRowComponent Label="Running for" IsWaiting="_telemetry == null">@GetUptime(_telemetry?.UptimeSeconds ?? 0)</DeviceRowComponent>
+            </DeviceSectionComponent>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly TimeSpan _offlineAfter = TimeSpan.FromMinutes(2);
+
+    private VentFanPayloadDto? _telemetry;
+    private VentFanConfigurationModel _configurationModel = new();
+    private List<string> _validationErrors = [];
+    private Timer? _refreshTimer;
+    private bool _isAlarmActive;
+
+    [Parameter, EditorRequired]
+    public Guid VentFanId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ventFanManagerService.OnNewTelemetryAdded += OnNewTelemetry;
+        _alarmService.NewDeviceRaisedTheAlarm += OnNewDeviceRaisedTheAlarm;
+        _alarmService.AlarmStopped += OnAlarmChanged;
+        RefreshAlarmState();
+
+        _configurationModel = await _ventFanConfigurationService.GetVentFanConfigurationAsync(VentFanId);
+
+        var latestTelemetry = await _ventFanManagerService.GetLatestTelemetryAsync(VentFanId, 1);
+
+        _telemetry ??= latestTelemetry.FirstOrDefault();
+
+        //keeps the offline state correct when no new reports arrive
+        _refreshTimer = new Timer(_ => _ = InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+    }
+
+    public void Dispose()
+    {
+        _ventFanManagerService.OnNewTelemetryAdded -= OnNewTelemetry;
+        _alarmService.NewDeviceRaisedTheAlarm -= OnNewDeviceRaisedTheAlarm;
+        _alarmService.AlarmStopped -= OnAlarmChanged;
+        _refreshTimer?.Dispose();
+    }
+
+    private void OnNewTelemetry(VentFanPayloadDto telemetry)
+    {
+        if (telemetry.DeviceId != VentFanId)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(() =>
+        {
+            _telemetry = telemetry;
+            StateHasChanged();
+        });
+    }
+
+    private void OnNewDeviceRaisedTheAlarm(Guid deviceId)
+    {
+        OnAlarmChanged();
+    }
+
+    private void OnAlarmChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            RefreshAlarmState();
+            StateHasChanged();
+        });
+    }
+
+    private void RefreshAlarmState()
+    {
+        _isAlarmActive = _alarmService.IsAlarmActive;
+    }
+
+    private void TriggerAlarm()
+    {
+        _alarmService.Trigger(VentFanId);
+        RefreshAlarmState();
+    }
+
+    private async Task ResetAlarmAsync()
+    {
+        var authenticationState = await _authenticationStateProvider.GetAuthenticationStateAsync();
+
+        _alarmService.ResetAll(AuthHelper.GetLoggedUserName(authenticationState.User));
+        RefreshAlarmState();
+    }
+
+    private bool IsOffline()
+    {
+        return _telemetry == null || DateTime.UtcNow - _telemetry.LoggedTimeUTC > _offlineAfter;
+    }
+
+    private IEnumerable<string> GetDeviceProblems()
+    {
+        if (_telemetry == null || IsOffline())
+        {
+            yield break;
+        }
+
+        if (_telemetry.IsDoorPositionAbnormal)
+        {
+            var reason = _telemetry.IsLimitSwitchEngaged ? "it still touches the limit switch after opening" : "it did not reach the limit switch while closing";
+
+            yield return $"The door position is abnormal: {reason}. Check the door, its motors and the switch, then press Try again on the Fan Control page.";
+        }
+
+        if (_telemetry.IsFanJammed)
+        {
+            yield return "The fan does not turn when it is on. Check what blocks it, its power supply and its speed wire.";
+        }
+
+        if (_telemetry.TemperatureCelsius == null)
+        {
+            yield return "The temperature sensor does not answer. Check its wiring. Without it the fan cannot start or stop on its own.";
+        }
+    }
+
+    private string GetStatusClass()
+    {
+        if (IsOffline())
+        {
+            return "vent-fan-status-neutral";
+        }
+
+        return GetDeviceProblems().Any() ? "vent-fan-status-poor" : "vent-fan-status-good";
+    }
+
+    private string GetStatusTitle()
+    {
+        if (_telemetry == null)
+        {
+            return "Waiting for the first report";
+        }
+
+        if (IsOffline())
+        {
+            return "The device is not reporting";
+        }
+
+        if (GetDeviceProblems().Any())
+        {
+            return "Needs attention";
+        }
+
+        return _telemetry.IsFanRunning ? "Ventilating" : "Not ventilating";
+    }
+
+    private string GetStatusDetails()
+    {
+        if (_telemetry == null)
+        {
+            return "It arrives shortly after the device connects.";
+        }
+
+        if (IsOffline())
+        {
+            return "Check its power and Wi-Fi. The values below are old.";
+        }
+
+        var door = _telemetry.DoorState == VentDoorState.Unknown
+            ? "The door position is unknown"
+            : $"The door is {MiscUtilities.GetDisplayNameAttributeValue(_telemetry.DoorState).ToLowerInvariant()}";
+
+        return $"{door} and the fan is {(_telemetry.IsFanRunning ? "on" : "off")}.";
+    }
+
+    private Color GetDoorColor()
+    {
+        if (_telemetry?.IsDoorPositionAbnormal == true)
+        {
+            return Color.Warning;
+        }
+
+        return _telemetry?.DoorState switch
+        {
+            VentDoorState.Open => Color.Success,
+            VentDoorState.Opening or VentDoorState.Closing => Color.Info,
+            VentDoorState.Unknown => Color.Warning,
+            _ => Color.Default
+        };
+    }
+
+    private string GetReading(Func<VentFanPayloadDto, bool> isActive, string activeText, string inactiveText)
+    {
+        if (_telemetry == null)
+        {
+            return "-";
+        }
+
+        return isActive(_telemetry) ? activeText : inactiveText;
+    }
+
+    private string GetUptime(long seconds)
+    {
+        var uptime = TimeSpan.FromSeconds(seconds);
+
+        return uptime.TotalDays >= 1 ? $"{(int)uptime.TotalDays} d {uptime.Hours} h" : $"{uptime.Hours} h {uptime.Minutes} min";
+    }
+
+    private async Task OnConfigurationChanged()
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        if (!MiscUtilities.ValidateModel(_configurationModel, out var validationResults))
+        {
+            _validationErrors = validationResults.Select(x => x.ErrorMessage ?? "Invalid value").ToList();
+            return;
+        }
+
+        _validationErrors = await _ventFanConfigurationService.UpdateConfigurationAsync(_configurationModel)
+            ? []
+            : ["The device configuration could not be updated."];
+    }
+}

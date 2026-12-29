@@ -1,0 +1,364 @@
+@attribute [Route(AppRoutes.VentFanControl)]
+@attribute [Authorize(Roles = $"{Roles.Admin},{Roles.User}")]
+@rendermode InteractiveServer
+@using Homewatch.Components.Features.VentFanControl.Components
+@using Homewatch.Components.Features.VentFanControl.Dialogs
+@using Homewatch.Contracts.Dtos.VentFanDtos
+@using Microsoft.AspNetCore.Authorization
+@inject IVentFanGroupService _ventFanGroupService
+@inject IDeviceService _deviceService
+@inject IDialogService _dialogService
+@inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@inject ISnackbar _snackbar
+@inject IJSRuntime _jsRuntime
+@implements IDisposable
+
+<PageTitle>Fan Control - Homewatch</PageTitle>
+
+<PageLoader IsLoading="_isLoading" Message="Loading fans...">
+    <MudDropContainer T="VentFanCardModel"
+                      @ref="_dropContainer"
+                      Items="_fans"
+                      ItemsSelector="@((fan, zone) => GetZone(fan.GroupId) == zone)"
+                      ApplyDropClassesOnDragStarted="false"
+                      CanDropClass="fan-zone-can"
+                      ItemDisabled="_ => !_isAdmin"
+                      ItemPicked="_ => _dropTarget = null"
+                      ItemDropped="MoveDroppedFanAsync">
+        <ChildContent>
+            <div class="fan-page">
+                <div class="fan-control camera-board @(_isAdmin ? "fan-control-editable" : string.Empty)">
+                    <div class="fan-control-title">
+                        <MudText Typo="Typo.h4" Color="Color.Secondary">
+                            <MudIcon Icon="@Icons.Material.Filled.HeatPump" Class="mr-2 icon-to-hide-on-mobile" />
+                            Fan Control
+                        </MudText>
+                        @if (_fans.Count > 0)
+                        {
+                            <AuthorizeView Roles="@Roles.Admin">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddRoomAsync">Add room</MudButton>
+                            </AuthorizeView>
+                        }
+                    </div>
+
+                    @if (_fans.Count == 0)
+                    {
+                        <MudPaper Elevation="2" Class="fan-control-empty pa-8 text-center">
+                            <MudIcon Icon="@Icons.Material.Outlined.HeatPump" Size="Size.Large" Color="Color.Secondary" Class="mb-4" />
+                            <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mb-2">No vent fans connected</MudText>
+                            <AuthorizeView Roles="@Roles.Admin">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="@AppRoutes.AllDevicesConfig">Add a vent fan</MudButton>
+                            </AuthorizeView>
+                        </MudPaper>
+                    }
+                    else
+                    {
+                        <div class="fan-rooms">
+                            @foreach (var group in _groups)
+                            {
+                                <section class="fan-room-slot" aria-label="@group.Name" @key="group.Id">
+                                    <MudDropZone T="VentFanCardModel" Identifier="@GetZone(group.Id)" Class="fan-zone fan-room" ItemDraggingClass="fan-card-dragging">
+                                        <VentFanRoomHeader Group="group" MasterFan="_fans.FirstOrDefault(x => x.GroupId == group.Id && x.IsMaster)" IsEditable="_isAdmin" OnRename="RenameRoomAsync" OnDelete="DeleteRoomAsync" />
+                                    </MudDropZone>
+                                </section>
+                            }
+                        </div>
+
+                        <aside class="fan-control-unassigned" aria-label="Fans without a room">
+                            <MudDropZone T="VentFanCardModel" Identifier="@GetZone(null)" Class="fan-zone fan-list" ItemDraggingClass="fan-card-dragging">
+                                <div class="fan-list-title">
+                                    <MudText Typo="Typo.h6">Fans without a room</MudText>
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                        @(_fans.Any(x => x.GroupId == null) ? "Unassigned fans" : "Every fan has a room.")
+                                    </MudText>
+                                </div>
+                            </MudDropZone>
+                        </aside>
+                    }
+                </div>
+            </div>
+        </ChildContent>
+        <ItemRenderer>
+            <VentFanCard Fan="context"
+                         Groups="_groups"
+                         IsEditable="_isAdmin"
+                         OnOpen="OpenConfigurationAsync"
+                         OnDroppedOn="fan => _dropTarget = fan"
+                         OnMovedToFirstPlace="MoveToFirstPlaceAsync"
+                         OnRetry="RetryAsync"
+                         OnMoved="groupId => MoveFanAsync(context, groupId)" />
+        </ItemRenderer>
+    </MudDropContainer>
+</PageLoader>
+
+@code {
+    private const string _noRoomZone = "none";
+
+    private MudDropContainer<VentFanCardModel>? _dropContainer;
+    private List<VentFanGroupDto> _groups = [];
+    private List<VentFanCardModel> _fans = [];
+    private VentFanCardModel? _dropTarget;
+    private bool _isLoading = true;
+    private bool _isAdmin;
+    private int _loadNumber;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ventFanGroupService.OnGroupsChanged += OnGroupsChanged;
+        _isAdmin = await _adminAuthorizationGuard.IsAdminAsync();
+
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _jsRuntime.InvokeVoidAsync("initCameraDragHandles");
+        }
+    }
+
+    public void Dispose()
+    {
+        _ventFanGroupService.OnGroupsChanged -= OnGroupsChanged;
+    }
+
+    private void OnGroupsChanged()
+    {
+        _ = InvokeAsync(ReloadAsync);
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        StateHasChanged();
+        _dropContainer?.Refresh();
+    }
+
+    private async Task LoadAsync()
+    {
+        var loadNumber = ++_loadNumber;
+
+        var filter = new DeviceFilterModel
+        {
+            SelectedDeviceCategories = [DeviceTypeCategories.VentFan],
+            SelectedDevicePairingStatues = [DevicePairStatus.Paired]
+        };
+
+        var devices = await _deviceService.GetAllDevicesByTypeAsync(filter);
+        var groups = await _ventFanGroupService.GetGroupsAsync();
+
+        if (loadNumber != _loadNumber)
+        {
+            return;
+        }
+
+        var members = groups
+            .SelectMany(group => group.Fans.Select((member, position) => (GroupId: (Guid?)group.Id, member.DeviceId, member.IsMaster, Position: position)))
+            .ToDictionary(x => x.DeviceId);
+
+        _groups = groups;
+        _fans = devices.VentFans.Values
+            .SelectMany(x => x)
+            .Select(fan =>
+            {
+                var membership = members.GetValueOrDefault(fan.Id);
+
+                return (membership.Position, fan.CreatedAt, Card: new VentFanCardModel
+                {
+                    DeviceId = fan.Id,
+                    Name = string.IsNullOrEmpty(fan.Name) ? fan.Id.ToString() : fan.Name,
+                    FanType = fan.FanType,
+                    GroupId = membership.GroupId,
+                    IsMaster = membership.IsMaster
+                });
+            })
+            .OrderBy(x => x.Position)
+            .ThenBy(x => x.CreatedAt)
+            .Select(x => x.Card)
+            .ToList();
+        _isLoading = false;
+    }
+
+    private string GetZone(Guid? groupId)
+    {
+        return groupId?.ToString() ?? _noRoomZone;
+    }
+
+    private async Task MoveDroppedFanAsync(MudItemDropInfo<VentFanCardModel> dropInfo)
+    {
+        if (dropInfo.Item == null)
+        {
+            return;
+        }
+
+        var isInsideRoom = dropInfo.Item.GroupId != null && dropInfo.DropzoneIdentifier == GetZone(dropInfo.Item.GroupId);
+
+        if (isInsideRoom && _dropTarget != null && _dropTarget.DeviceId != dropInfo.Item.DeviceId)
+        {
+            await SwapFansAsync(dropInfo.Item, _dropTarget);
+            return;
+        }
+
+        await MoveFanAsync(dropInfo.Item, dropInfo.DropzoneIdentifier == _noRoomZone ? null : Guid.Parse(dropInfo.DropzoneIdentifier));
+    }
+
+    private async Task MoveFanAsync(VentFanCardModel fan, Guid? groupId)
+    {
+        if (fan.GroupId == groupId || !await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            _dropContainer?.Refresh();
+            return;
+        }
+
+        if (!await _ventFanGroupService.MoveFanAsync(fan.DeviceId, groupId))
+        {
+            _snackbar.Add($"{fan.Name} could not be moved.", Severity.Error);
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task MoveToFirstPlaceAsync(VentFanCardModel fan)
+    {
+        var firstFan = _fans.FirstOrDefault(x => x.GroupId == fan.GroupId && x.IsMaster);
+
+        if (firstFan != null)
+        {
+            await SwapFansAsync(fan, firstFan);
+        }
+    }
+
+    private async Task SwapFansAsync(VentFanCardModel fan, VentFanCardModel otherFan)
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            _dropContainer?.Refresh();
+            return;
+        }
+
+        if (!await _ventFanGroupService.SwapFansAsync(fan.DeviceId, otherFan.DeviceId))
+        {
+            _snackbar.Add($"{fan.Name} and {otherFan.Name} could not swap places.", Severity.Error);
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task RetryAsync(VentFanCardModel fan)
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        if (!await _ventFanGroupService.RetryAsync(fan.DeviceId))
+        {
+            _snackbar.Add($"{fan.Name} is not connected.", Severity.Error);
+        }
+    }
+
+    private async Task AddRoomAsync()
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        var name = await AskForRoomNameAsync("Add room", string.Empty);
+
+        if (name != null)
+        {
+            await _ventFanGroupService.CreateGroupAsync(name);
+            await ReloadAsync();
+        }
+    }
+
+    private async Task RenameRoomAsync(VentFanGroupDto group)
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        var name = await AskForRoomNameAsync("Rename room", group.Name);
+
+        if (name == null)
+        {
+            return;
+        }
+
+        var currentGroup = _groups.FirstOrDefault(x => x.Id == group.Id) ?? group;
+
+        await _ventFanGroupService.UpdateGroupAsync(new VentFanGroupModel
+        {
+            Id = group.Id,
+            Name = name,
+            StartTemperatureCelsius = currentGroup.StartTemperatureCelsius,
+            StopTemperatureCelsius = currentGroup.StopTemperatureCelsius
+        });
+        await ReloadAsync();
+    }
+
+    private async Task<string?> AskForRoomNameAsync(string title, string name)
+    {
+        var parameters = new DialogParameters<VentFanRoomNameDialog> { { x => x.Name, name } };
+        var dialog = await _dialogService.ShowAsync<VentFanRoomNameDialog>(title, parameters, new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+        var result = await dialog.Result;
+
+        return result is { Canceled: false } ? result.Data as string : null;
+    }
+
+    private async Task DeleteRoomAsync(VentFanGroupDto group)
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        if (group.Fans.Count > 0)
+        {
+            var parameters = new DialogParameters<DecisionDialog>
+            {
+                { x => x.Message, $"The fans in {group.Name} stop and move to the fans without a room." },
+                { x => x.ProceedButtonText, "Delete" },
+                { x => x.ProceedColor, Color.Error }
+            };
+
+            var dialog = await _dialogService.ShowAsync<DecisionDialog>($"Delete {group.Name}?", parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+
+            if (await dialog.Result is not { Canceled: false })
+            {
+                return;
+            }
+        }
+
+        await _ventFanGroupService.DeleteGroupAsync(group.Id);
+        await ReloadAsync();
+    }
+
+    private async Task OpenConfigurationAsync(VentFanCardModel fan)
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        var parameters = new DialogParameters<ConfigureDeviceStandaloneDialog> { { x => x.DeviceId, fan.DeviceId } };
+
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.Large,
+            FullWidth = true,
+            Position = DialogPosition.TopCenter,
+            BackdropClick = false,
+            BackgroundClass = "blurry-background"
+        };
+
+        var dialog = await _dialogService.ShowAsync<ConfigureDeviceStandaloneDialog>(null, parameters, options);
+
+        await dialog.Result;
+        await ReloadAsync();
+    }
+}

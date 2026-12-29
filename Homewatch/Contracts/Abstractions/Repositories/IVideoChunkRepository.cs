@@ -9,6 +9,8 @@ namespace Homewatch.Contracts.Abstractions.Repositories
 
         Task<Dictionary<Guid, List<VideoChunkShortInfoDto>>> GetVideoChunksForPeriodForCameraFromLocalStorageAsync(List<Guid> cameraId, DateTime startDate, DateTime endDate);
 
+        Task<HashSet<DateTime>> GetFootageTimesAsync(List<Guid> cameraIds, DateTime startUtc, DateTime endUtc);
+
         Task<double> GetTotalVideoChinksSizeInMBAsync();
 
         Task<List<RecordedVideoHourDto>> GetRecordedVideoPerHourAsync(DateTime startUtc);

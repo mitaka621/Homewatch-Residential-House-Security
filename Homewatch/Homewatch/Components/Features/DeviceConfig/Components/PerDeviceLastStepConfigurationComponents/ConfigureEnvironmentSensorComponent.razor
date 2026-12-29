@@ -5,6 +5,7 @@
 @inject IEnvironmentSensorConfigurationService _environmentSensorConfigurationService
 @inject IDeviceCommandDispatcher _deviceCommandDispatcher
 @inject IAlarmService _alarmService
+@inject AuthenticationStateProvider _authenticationStateProvider
 @inject IAdminAuthorizationGuard _adminAuthorizationGuard
 @inject ISnackbar _snackbar
 @implements IDisposable
@@ -56,7 +57,7 @@
         <MudText Typo="Typo.subtitle1" Color="Color.Primary" Class="mt-3 mb-2">Device</MudText>
 
         <div class="environment-device">
-            <EnvironmentDeviceSectionComponent Title="Alarm" Status="@(_isAlarmActive ? "Sounding" : null)" StatusColor="Color.Error">
+            <DeviceSectionComponent Title="Alarm" Status="@(_isAlarmActive ? "Sounding" : null)" StatusColor="Color.Error">
                 <ChildContent>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
                         @(_isAlarmActive ? "The buzzers of all devices are sounding." : "Sounds the buzzers of all devices that have one.")
@@ -64,47 +65,47 @@
                 </ChildContent>
                 <Actions>
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.NotificationsActive" OnClick="TriggerAlarm">Test alarm</MudButton>
-                    <MudButton Size="Size.Small" Disabled="!_isAlarmActive" Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.NotificationsOff" OnClick="ResetAlarm">Reset alarm</MudButton>
+                    <MudButton Size="Size.Small" Disabled="!_isAlarmActive" Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.NotificationsOff" OnClick="ResetAlarmAsync">Reset alarm</MudButton>
                 </Actions>
-            </EnvironmentDeviceSectionComponent>
+            </DeviceSectionComponent>
 
-            <EnvironmentDeviceSectionComponent Title="Particle and gas sensor (SEN55)" Status="@GetSensorStatus(EnvironmentSensorModule.ParticleAndGas)" StatusColor="GetSensorColor(EnvironmentSensorModule.ParticleAndGas)" Actions="IsMissing(EnvironmentSensorModule.ParticleAndGas) ? null : _particleSensorActions">
+            <DeviceSectionComponent Title="Particle and gas sensor (SEN55)" Status="@GetSensorStatus(EnvironmentSensorModule.ParticleAndGas)" StatusColor="GetSensorColor(EnvironmentSensorModule.ParticleAndGas)" Actions="IsMissing(EnvironmentSensorModule.ParticleAndGas) ? null : _particleSensorActions">
                 @if (IsMissing(EnvironmentSensorModule.ParticleAndGas))
                 {
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">It has not answered since the device started. Particle, VOC and NOx values are hidden, and temperature and humidity come from the SCD40. If the sensor is installed, check its wiring.</MudText>
                 }
                 else
                 {
-                    <EnvironmentDeviceRowComponent Label="Product name" IsWaiting="IsWaitingForStatus">@_information?.ProductName</EnvironmentDeviceRowComponent>
-                    <EnvironmentDeviceRowComponent Label="Serial number" IsWaiting="IsWaitingForStatus">@_information?.SerialNumber</EnvironmentDeviceRowComponent>
-                    <EnvironmentDeviceRowComponent Label="Firmware / hardware" IsWaiting="IsWaitingForStatus">@_information?.FirmwareVersion / @_information?.HardwareVersion</EnvironmentDeviceRowComponent>
-                    <EnvironmentDeviceRowComponent Label="Fan" IsWaiting="_telemetry == null">@GetFanStatus()</EnvironmentDeviceRowComponent>
-                    <EnvironmentDeviceRowComponent Label="Faults" IsWaiting="_telemetry == null">@DescribeFaults(EnvironmentSensorModule.ParticleAndGas)</EnvironmentDeviceRowComponent>
+                    <DeviceRowComponent Label="Product name" IsWaiting="IsWaitingForStatus">@_information?.ProductName</DeviceRowComponent>
+                    <DeviceRowComponent Label="Serial number" IsWaiting="IsWaitingForStatus">@_information?.SerialNumber</DeviceRowComponent>
+                    <DeviceRowComponent Label="Firmware / hardware" IsWaiting="IsWaitingForStatus">@_information?.FirmwareVersion / @_information?.HardwareVersion</DeviceRowComponent>
+                    <DeviceRowComponent Label="Fan" IsWaiting="_telemetry == null">@GetFanStatus()</DeviceRowComponent>
+                    <DeviceRowComponent Label="Faults" IsWaiting="_telemetry == null">@DescribeFaults(EnvironmentSensorModule.ParticleAndGas)</DeviceRowComponent>
                     <MudNumericField @bind-Value="_configurationModel.FanCleaningIntervalDays" @bind-Value:after="OnConfigurationChanged" Class="mt-3" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.End" AdornmentText="days" HelperText="The fan blows out dust for 10 seconds. 0 turns automatic cleaning off." For="() => _configurationModel.FanCleaningIntervalDays" />
                 }
-            </EnvironmentDeviceSectionComponent>
+            </DeviceSectionComponent>
 
-            <EnvironmentDeviceSectionComponent Title="Carbon dioxide sensor (SCD40)" Status="@GetSensorStatus(EnvironmentSensorModule.CarbonDioxide)" StatusColor="GetSensorColor(EnvironmentSensorModule.CarbonDioxide)" Actions="IsMissing(EnvironmentSensorModule.CarbonDioxide) ? null : _carbonDioxideSensorActions">
+            <DeviceSectionComponent Title="Carbon dioxide sensor (SCD40)" Status="@GetSensorStatus(EnvironmentSensorModule.CarbonDioxide)" StatusColor="GetSensorColor(EnvironmentSensorModule.CarbonDioxide)" Actions="IsMissing(EnvironmentSensorModule.CarbonDioxide) ? null : _carbonDioxideSensorActions">
                 @if (IsMissing(EnvironmentSensorModule.CarbonDioxide))
                 {
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">It has not answered since the device started, so carbon dioxide is hidden. If the sensor is installed, check its wiring.</MudText>
                 }
                 else
                 {
-                    <EnvironmentDeviceRowComponent Label="Serial number" IsWaiting="IsWaitingForStatus">@_information?.CarbonDioxideSensorSerialNumber</EnvironmentDeviceRowComponent>
-                    <EnvironmentDeviceRowComponent Label="Self test" IsWaiting="IsWaitingForStatus">@GetSelfTestStatus()</EnvironmentDeviceRowComponent>
-                    <EnvironmentDeviceRowComponent Label="Faults" IsWaiting="_telemetry == null">@DescribeFaults(EnvironmentSensorModule.CarbonDioxide)</EnvironmentDeviceRowComponent>
+                    <DeviceRowComponent Label="Serial number" IsWaiting="IsWaitingForStatus">@_information?.CarbonDioxideSensorSerialNumber</DeviceRowComponent>
+                    <DeviceRowComponent Label="Self test" IsWaiting="IsWaitingForStatus">@GetSelfTestStatus()</DeviceRowComponent>
+                    <DeviceRowComponent Label="Faults" IsWaiting="_telemetry == null">@DescribeFaults(EnvironmentSensorModule.CarbonDioxide)</DeviceRowComponent>
                 }
-            </EnvironmentDeviceSectionComponent>
+            </DeviceSectionComponent>
 
-            <EnvironmentDeviceSectionComponent Title="Board">
+            <DeviceSectionComponent Title="Board">
                 <ChildContent>
-                    <EnvironmentDeviceRowComponent Label="Running for" IsWaiting="_telemetry == null">@GetUptime(_telemetry?.UptimeSeconds ?? 0)</EnvironmentDeviceRowComponent>
+                    <DeviceRowComponent Label="Running for" IsWaiting="_telemetry == null">@GetUptime(_telemetry?.UptimeSeconds ?? 0)</DeviceRowComponent>
                 </ChildContent>
                 <Actions>
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="() => SendCommandAsync(EnvironmentSensorCommand.RestartSensors)">Restart the sensors</MudButton>
                 </Actions>
-            </EnvironmentDeviceSectionComponent>
+            </DeviceSectionComponent>
         </div>
     </div>
 </div>
@@ -250,9 +251,11 @@
         RefreshAlarmState();
     }
 
-    private void ResetAlarm()
+    private async Task ResetAlarmAsync()
     {
-        _alarmService.ResetAll();
+        var authenticationState = await _authenticationStateProvider.GetAuthenticationStateAsync();
+
+        _alarmService.ResetAll(AuthHelper.GetLoggedUserName(authenticationState.User));
         RefreshAlarmState();
     }
 

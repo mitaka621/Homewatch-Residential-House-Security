@@ -13,6 +13,9 @@
     case DeviceTypeCategories.EnvironmentSensor:
         <ConfigureEnvironmentSensorComponent EnvironmentSensorId="model.DeviceId ?? Guid.Empty" />
         break;
+    case DeviceTypeCategories.VentFan:
+        <ConfigureVentFanComponent VentFanId="model.DeviceId ?? Guid.Empty" />
+        break;
 
     default:
         <MudText>Device Configuration component not implemented for this device type.</MudText>

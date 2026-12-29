@@ -1,3 +1,5 @@
 <Solution>
   <Project Path="ESP32MockClient/ESP32MockClient.csproj" />
+  <Project Path="MockDeviceConnection/MockDeviceConnection.csproj" />
+  <Project Path="VentFanMockClient/VentFanMockClient.csproj" />
 </Solution>

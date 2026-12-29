@@ -80,7 +80,7 @@ namespace Homewatch.Infrastructure.Data.Seeders
                     Description = "Ventilates the room with a fan behind a motorized door.",
                     IconName = "vent-fan.png",
                     IconUpdatedAt = _filesUpdatedAt,
-                    Attributes = DeviceTypeAttributes.OutdoorUse,
+                    Attributes = DeviceTypeAttributes.OutdoorUse | DeviceTypeAttributes.AlarmSound,
                     MainBoard = "ESP32 DevKit",
                     DeviceCategory = DeviceTypeCategories.VentFan
                 });
@@ -114,7 +114,7 @@ namespace Homewatch.Infrastructure.Data.Seeders
                 new DeviceCategorySettings
                 {
                     DeviceCategory = DeviceTypeCategories.VentFan,
-                    ExpectedCommunicationPeriod = CommunicationPeriod.DoNotCheck,
+                    ExpectedCommunicationPeriod = CommunicationPeriod.OneMinute,
                     PreviewVideoName = "vent-fan.webm",
                     PreviewVideoUpdatedAt = _filesUpdatedAt
                 });

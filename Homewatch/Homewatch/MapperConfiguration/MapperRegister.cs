@@ -7,6 +7,7 @@ using Homewatch.Contracts.Dtos.NotificationDtos;
 using Homewatch.Contracts.Dtos.PreprovisionAttemptDtos;
 using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos;
 using Homewatch.Contracts.Dtos.UserCameraLayoutDtos;
+using Homewatch.Contracts.Dtos.VentFanDtos;
 using Homewatch.Contracts.Dtos.VideoChunkDtos;
 using Homewatch.Contracts.Dtos.WaterLeakDetectorDtos;
 using Homewatch.Contracts.Enums;
@@ -93,6 +94,8 @@ namespace Homewatch.MapperConfiguration
             RegisterTwoWayMap<EnvironmentSensorPayloadDto, EnvironmentTelemetry>(config);
 
             RegisterTwoWayMap<EnvironmentSensorConfigurationDto, EnvironmentSensorConfigurationModel>(config);
+
+            RegisterTwoWayMap<VentFanPayloadDto, VentFanTelemetry>(config);
 
             RegisterTwoWayMap<DeviceStreamingHandshakeDto, DeviceStreamingHandshakeWithCameraConfigDto>(config);
 

@@ -1,0 +1,7 @@
+{
+  "name": "FanJamDetector",
+  "version": "1.0.0",
+  "description": "Reports a vent fan that is switched on but does not turn.",
+  "frameworks": "arduino",
+  "platforms": "espressif32"
+}

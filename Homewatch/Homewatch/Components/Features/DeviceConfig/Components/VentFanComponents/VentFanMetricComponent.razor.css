@@ -1,0 +1,29 @@
+.vent-fan-metric {
+    height: 100%;
+    padding: 20px;
+    border-radius: 16px;
+    background: rgba(30, 30, 46, 0.6);
+    border: 1px solid rgba(119, 107, 231, 0.15);
+}
+
+.vent-fan-metric-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.vent-fan-metric-value {
+    margin-left: auto;
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.vent-fan-metric-unit {
+    font-size: 0.9rem;
+    font-weight: 400;
+    opacity: 0.7;
+}
