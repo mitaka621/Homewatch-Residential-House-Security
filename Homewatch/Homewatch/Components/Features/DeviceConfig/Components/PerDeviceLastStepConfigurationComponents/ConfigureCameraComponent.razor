@@ -23,8 +23,8 @@
     <MudGrid Spacing="4">
         <MudItem xs="12" md="7">
             <MudStack Spacing="2" Class="camera-stack">
-                <MudStack Spacing="2" Row="true" AlignItems="AlignItems.Center">
-                    <div style="width:90px; height:350px; position:relative">
+                <MudStack Spacing="2" Row="true" AlignItems="AlignItems.Center" Class="camera-picture-row">
+                    <div class="vertical-crop">
                         <MudSlider T="int"
                                    @bind-Value="_verticalSliderRawValue"
                                    @bind-Value:after="RecalculateVerticalSliderValue"
@@ -35,7 +35,7 @@
                                    Max="@MaxZoomStartY"
                                    ValueLabel="true"
                                    Color="Color.Error"
-                                   Style="position:absolute;top: 0;left: -1rem;width: 340px;">
+                                   Class="vertical-crop-slider">
                             <MudText>Vertical Crop Position</MudText>
                         </MudSlider>
                     </div>

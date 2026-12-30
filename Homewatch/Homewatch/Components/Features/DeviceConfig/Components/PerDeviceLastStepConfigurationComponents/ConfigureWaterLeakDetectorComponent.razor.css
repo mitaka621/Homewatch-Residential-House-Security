@@ -87,7 +87,24 @@
 }
 
 @media (max-width: 600px) {
+    .water-leak-panel {
+        padding: 12px;
+    }
+
+    .water-leak-stats {
+        gap: 8px;
+    }
+
+    .water-leak-stat {
+        gap: 8px;
+        padding: 10px;
+    }
+
     .water-leak-stat.with-history {
         grid-column: 1 / -1;
+    }
+
+    .water-leak-stat ::deep .water-leak-stat-value {
+        font-size: 1rem;
     }
 }

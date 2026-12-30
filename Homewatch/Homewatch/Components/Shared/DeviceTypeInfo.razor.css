@@ -25,10 +25,22 @@
 
 @media (max-width: 959.98px) {
     .device-type-info {
-        display: grid;
-        grid-template-columns: minmax(150px, 34%) 1fr;
+        flex-direction: row;
         align-items: center;
-        --device-type-picture-height: 132px;
-        --device-type-badge-size: 23px;
+        gap: 12px;
+        --device-type-picture-height: 40px;
+    }
+
+    .device-type-info ::deep .device-type-picture {
+        flex: none;
+        width: 40px;
+        padding: 4px;
+        border-radius: 10px;
+    }
+
+    .device-type-info ::deep .device-type-badges,
+    .device-type-text ::deep .mud-chip,
+    .device-type-text ::deep .device-type-description {
+        display: none;
     }
 }

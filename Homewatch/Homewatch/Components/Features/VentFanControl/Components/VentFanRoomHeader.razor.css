@@ -25,3 +25,27 @@
 .room-thresholds ::deep .room-error {
     grid-column: 1 / -1;
 }
+
+@media (max-width: 767px), not ((hover: hover) and (pointer: fine)) {
+    .room-name {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        gap: 0;
+    }
+
+    .room-name ::deep .mud-typography {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .room-name ::deep .mud-icon-button {
+        flex: none;
+        width: 40px;
+        height: 40px;
+        margin-block: -4px;
+    }
+
+    .room-name ::deep .mud-icon-button:last-child {
+        margin-right: -10px;
+    }
+}

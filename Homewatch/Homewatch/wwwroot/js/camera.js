@@ -171,6 +171,8 @@ window.initCameraBoardSizing = () => {
   window.__cameraBoardResizeObserver = observer;
 };
 
+window.hasMousePointer = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
 window.initCameraDragHandles = () => {
   if (window.__cameraDragHandlesInitialized) {
     return;

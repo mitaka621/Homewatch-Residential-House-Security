@@ -22,7 +22,7 @@
                       ItemsSelector="@((fan, zone) => GetZone(fan.GroupId) == zone)"
                       ApplyDropClassesOnDragStarted="false"
                       CanDropClass="fan-zone-can"
-                      ItemDisabled="_ => !_isAdmin"
+                      ItemDisabled="_ => !_isAdmin || !_hasMouse"
                       ItemPicked="_ => _dropTarget = null"
                       ItemDropped="MoveDroppedFanAsync">
         <ChildContent>
@@ -100,6 +100,7 @@
     private VentFanCardModel? _dropTarget;
     private bool _isLoading = true;
     private bool _isAdmin;
+    private bool _hasMouse;
     private int _loadNumber;
 
     protected override async Task OnInitializedAsync()
@@ -115,6 +116,8 @@
         if (firstRender)
         {
             await _jsRuntime.InvokeVoidAsync("initCameraDragHandles");
+            _hasMouse = await _jsRuntime.InvokeAsync<bool>("hasMousePointer");
+            StateHasChanged();
         }
     }
 

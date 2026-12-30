@@ -1,0 +1,38 @@
+.vertical-crop {
+    position: relative;
+    width: 90px;
+    height: 350px;
+}
+
+.vertical-crop ::deep .vertical-crop-slider {
+    position: absolute;
+    top: 0;
+    left: -1rem;
+    width: 340px;
+}
+
+@media (max-width: 767px), (max-height: 500px) {
+    .configure-wrapper ::deep .camera-picture-row {
+        flex-wrap: wrap;
+    }
+
+    .vertical-crop {
+        flex-shrink: 0;
+        width: 56px;
+        height: 230px;
+    }
+
+    .vertical-crop ::deep .vertical-crop-slider {
+        width: 220px;
+    }
+
+    .camera-stream-wrapper {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .configure-wrapper ::deep .zoom-controls {
+        flex: 1 1 100%;
+        flex-direction: row !important;
+    }
+}

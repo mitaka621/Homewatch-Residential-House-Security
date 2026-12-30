@@ -34,68 +34,85 @@
     gap: 16px;
 }
 
-.device-cards-grid ::deep .camera-config-card {
-    height: 100%;
-    min-width: 0;
+.device-search {
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    gap: 12px;
 }
 
-    .device-cards-grid ::deep .camera-config-card .mud-card-header-content,
-    .device-cards-grid ::deep .camera-config-card .device-card-title {
-        min-width: 0;
-    }
-
-    .device-cards-grid ::deep .camera-config-card .device-card-title {
-        flex: 1 1 auto;
-        margin-right: 8px;
-    }
-
-        .device-cards-grid ::deep .camera-config-card .device-card-title .mud-typography {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-    .device-cards-grid ::deep .camera-config-card .mud-card-content {
-        flex: 1 1 auto;
-        overflow: hidden;
-    }
-
-    .device-cards-grid ::deep .camera-config-card .mud-card-actions {
-        margin-top: auto;
-    }
-
-    .device-cards-grid ::deep .camera-config-card .mud-card-header,
-    .device-cards-grid ::deep .camera-config-card .mud-card-content {
-        -webkit-user-select: text;
-        user-select: text;
-    }
-
-        .device-cards-grid ::deep .camera-config-card .mud-card-content .d-flex {
-            min-width: 0;
-        }
-
-            .device-cards-grid ::deep .camera-config-card .mud-card-content .d-flex .mud-typography {
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                min-width: 0;
-            }
-
-.device-cards-grid ::deep .config-truncate {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-    display: block;
+.devices-phone-header,
+.device-filters-toggle {
+    display: none;
 }
 
 @media (max-width: 959.98px) {
+    .devices-phone-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 16px;
+    }
+
+    .device-filters ::deep > .mud-paper {
+        padding: 0 !important;
+        background: none;
+        box-shadow: none;
+    }
+
+    .device-filters:not(.device-filters-open) ::deep .device-filter {
+        display: none !important;
+    }
+
+    .device-filters ::deep .device-filter.mud-grid-item {
+        padding-top: 8px;
+    }
+
+    .device-search ::deep .mud-input-control {
+        margin: 0;
+    }
+
+    .device-filters-toggle {
+        flex: none;
+        display: block;
+    }
+
+    .device-filters-toggle ::deep .mud-icon-button {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-radius: 4px;
+    }
+
+    .device-filters:not(.device-filters-open) .device-filters-toggle ::deep .mud-icon-button {
+        border-color: var(--mud-palette-lines-inputs);
+    }
+
+    .device-type-sections {
+        gap: 4px;
+    }
+
+    .device-type-sections ::deep .device-type-section + .device-type-section {
+        background: none;
+    }
+
+    .device-type-sections ::deep .device-type-column + .mud-grid-item {
+        padding-top: 12px;
+    }
+
     .device-type-sections ::deep .device-type-column {
-        z-index: 1;
-        margin-top: 1px;
-        padding-bottom: 12px;
-        background: #0f141b;
+        position: static;
+    }
+
+    .device-cards-grid {
+        display: block;
+        overflow: hidden;
+        border: 1px solid rgba(119, 107, 231, 0.15);
+        border-radius: 16px;
+        background: rgba(30, 30, 46, 0.85);
+    }
+
+    .device-cards-grid ::deep .device-card + .device-card {
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
 }

@@ -21,3 +21,41 @@
     padding-left: 20px;
     list-style-type: disc;
 }
+
+.remote-storage-target {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.remote-storage-fields {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.remote-storage-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 180px;
+}
+
+@media (max-width: 767px) {
+    .video-sync-switch {
+        position: static;
+        width: fit-content;
+        margin: 0 0 8px auto;
+    }
+
+    .remote-storage-target {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .remote-storage-actions {
+        width: auto;
+    }
+}

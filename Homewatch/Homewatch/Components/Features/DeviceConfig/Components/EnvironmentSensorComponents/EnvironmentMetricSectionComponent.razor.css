@@ -128,7 +128,42 @@ tbody + tbody .environment-ranges-header th {
     background: rgba(119, 107, 231, 0.18);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 767px), (max-height: 500px) {
+    .environment-section-header ::deep .mud-icon-button {
+        margin-block: -8px;
+        padding: 10px;
+    }
+
+    .environment-ranges summary {
+        padding-block: 12px;
+    }
+
+    .environment-section {
+        padding: 14px;
+    }
+
+    .environment-ranges ::deep .environment-ranges-table tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+    }
+
+    .environment-ranges ::deep .environment-ranges-table tr > :last-child {
+        grid-column: 1 / -1;
+    }
+
+    .environment-ranges ::deep .environment-ranges-table td:not(:last-child) {
+        border-bottom: none;
+    }
+
+    .environment-ranges ::deep .environment-ranges-table .environment-ranges-header th {
+        grid-column: 1 / -1;
+    }
+
+    .environment-ranges ::deep .environment-ranges-table .environment-ranges-header th + th {
+        display: none;
+    }
+
     .environment-ranges ::deep .environment-ranges-table th,
     .environment-ranges ::deep .environment-ranges-table td {
         padding: 6px 4px;

@@ -23,7 +23,7 @@
     cursor: help;
 }
 
-@media (max-height: 672px) {
+@media (max-height: 672px), (max-width: 767px) {
     .device-type-help {
         display: inline-flex;
     }
@@ -141,4 +141,91 @@
 
 .device-type-picker-scroll ::deep .device-type-empty-state {
     height: 100%;
+}
+
+@media (max-width: 767px), (max-height: 500px) {
+    .device-type-picker-scroll {
+        flex: none;
+        overflow: visible;
+        padding-right: 0;
+        container-type: normal;
+    }
+
+    .device-category-grid {
+        --card-height: 180px;
+    }
+}
+
+@media (max-width: 767px) {
+    .device-type-header {
+        grid-template-columns: auto 1fr;
+    }
+
+    .device-type-help {
+        justify-self: start;
+        padding: 8px;
+    }
+
+    .device-type-search {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .device-type-info ::deep .d-flex {
+        flex-wrap: wrap;
+    }
+
+    .device-type-info ::deep .flex-grow-1 {
+        display: none;
+    }
+
+    .device-type-info ::deep .mud-typography {
+        flex: 1;
+    }
+
+    .device-type-info ::deep .mud-button-root {
+        flex: 1 1 100%;
+    }
+
+    .device-category-grid {
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 12px;
+        --picture-size: 88px;
+    }
+
+    .device-category-grid ::deep .mud-typography-h6 {
+        font-size: 1rem;
+        line-height: 1.3;
+    }
+
+    .device-type-picker-scroll ::deep .device-type-row-content {
+        flex-wrap: wrap;
+        align-content: flex-start;
+        gap: 8px 12px;
+        height: 156px;
+    }
+
+    .device-type-picker-scroll ::deep .device-type-image {
+        width: 72px;
+        height: 72px;
+    }
+
+    .device-type-picker-scroll ::deep .device-type-name-column {
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+    }
+
+    .device-type-picker-scroll ::deep .device-type-name {
+        font-size: 1rem;
+    }
+
+    .device-type-picker-scroll ::deep .device-type-separator {
+        display: none;
+    }
+
+    .device-type-picker-scroll ::deep .device-type-description {
+        flex: 1 1 100%;
+        -webkit-line-clamp: 3;
+    }
 }

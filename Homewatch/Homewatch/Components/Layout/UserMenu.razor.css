@@ -14,3 +14,23 @@
     transform: scale(1.05);
     border-color: var(--mud-palette-primary);
 }
+
+.user-menu-activator ::deep .user-menu-badge,
+.user-menu-exports {
+    display: none;
+}
+
+.user-menu-exports .header-menu-chip {
+    margin-left: auto;
+}
+
+@media (max-width: 767px) {
+    .user-menu-activator ::deep .user-menu-badge,
+    .user-menu-exports {
+        display: flex;
+    }
+
+    .header-menu-row {
+        justify-content: flex-start;
+    }
+}

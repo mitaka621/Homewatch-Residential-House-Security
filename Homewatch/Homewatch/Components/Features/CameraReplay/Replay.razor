@@ -382,6 +382,7 @@
                                                     {
                                                         <span class="playback-speed-mark @GetPlaybackSpeedMarkClass(exponent)" style="--mark-position: @GetPlaybackSpeedMarkPosition(exponent)">-@(1 << exponent)x</span>
                                                     }
+                                                    <MudIcon Icon="@Icons.Material.Filled.FastRewind" Class="playback-speed-icon" />
                                                     <input id="rewind-slider-@camera.Id"
                                                            type="range"
                                                            min="0"
@@ -400,6 +401,7 @@
                                                     {
                                                         <span class="playback-speed-mark @GetPlaybackSpeedMarkClass(exponent)" style="--mark-position: @GetPlaybackSpeedMarkPosition(exponent)">@(1 << exponent)x</span>
                                                     }
+                                                    <MudIcon Icon="@Icons.Material.Filled.FastForward" Class="playback-speed-icon" />
                                                     <input id="forward-slider-@camera.Id"
                                                            type="range"
                                                            min="0"
@@ -772,12 +774,7 @@
 
     private static string GetPlaybackSpeedMarkClass(int exponent)
     {
-        if (exponent == _maxPlaybackRateExponent)
-        {
-            return "playback-speed-mark-end";
-        }
-
-        return exponent % 2 == 1 ? "playback-speed-mark-secondary" : string.Empty;
+        return exponent == _maxPlaybackRateExponent ? "playback-speed-mark-end" : string.Empty;
     }
 
     private int GetTimelineDurationInMinutes()

@@ -73,3 +73,19 @@
 .camera-container:hover .camera-overlay {
     opacity: 1;
 }
+
+@media (hover: none) {
+    .camera-overlay {
+        align-items: flex-end;
+        justify-content: flex-end;
+        padding: 8px;
+        background: none;
+        opacity: 1;
+    }
+
+    .camera-overlay ::deep .fullscreen-btn {
+        padding: 4px;
+        background: rgba(0, 0, 0, 0.5);
+        color: #ffffff;
+    }
+}

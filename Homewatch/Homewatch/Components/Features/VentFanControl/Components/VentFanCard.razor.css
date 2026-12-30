@@ -80,4 +80,20 @@
     .vent-fan-card-header ::deep .vent-fan-card-grip {
         display: none;
     }
+
+    .vent-fan-card-footer {
+        padding-right: 4px;
+    }
+
+    .vent-fan-card-actions ::deep .mud-icon-button {
+        width: 40px;
+        height: 40px;
+    }
+}
+
+@media (max-width: 767px), not ((hover: hover) and (pointer: fine)) {
+    .vent-fan-card-header ::deep .vent-fan-card-name {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
 }

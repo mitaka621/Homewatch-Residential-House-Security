@@ -2,3 +2,21 @@
     width: 150px;
     margin: 8px 8px 0 16px;
 }
+
+@media (max-width: 767px) {
+    .recorded-video ::deep .mud-card-header {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .recorded-video ::deep .mud-card-header-content,
+    .recorded-video ::deep .mud-card-header-actions {
+        flex: 1 1 100%;
+        margin: 0;
+    }
+
+    .recorded-video-interval {
+        width: auto;
+        margin: 0;
+    }
+}

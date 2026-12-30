@@ -21,224 +21,226 @@
         </MudStack>
     </TitleContent>
     <DialogContent>
-        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.End" Class="mb-2">
-            <MudStack Row="true">
-                <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.NotificationsActive" Style="height: 40px;"
-                           OnClick="TriggerAsync">
-                    Test alarm
-                </MudButton>
-                <MudButton Disabled="!_status.AlarmActive" Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.NotificationsOff" Style="height: 40px;"
-                           OnClick="ResetAsync">
-                    Reset alarm
-                </MudButton>
-            </MudStack>
-            <div class="border-solid border-2 @(!_status.SecurityArmed ? "mud-border-error" : "mud-border-success") pa-1" style="min-width:320px; width: fit-content; border-radius:5px">
-                <MudSwitch T="bool" Value="_status.SecurityArmed" ValueChanged="OnArmChanged" Color="Color.Primary" Disabled="!_isAdmin"
-                           Label="@(_status.SecurityArmed ? "Security armed" : "Security disarmed (maintenance)")" />
-            </div>
-        </MudStack>
-        @if (_status.AlarmActive)
-        {
-            <MudAlert Severity="Severity.Error" Class="mb-3" Icon="@Icons.Material.Filled.GppBad">
-                Tampering detected. All buzzers are sounding until this alarm is reset.
-            </MudAlert>
-        }
-        <MudStack Spacing="3">
-            <MudPaper Height="20" Outlined="true" Style="position:relative">
-                <MudStack Justify="Justify.Center" Style="height:200px">
-                    <MudStack Row="true" Class="mx-4" Spacing="5">
-                        <MudPaper Style="background-color: var(--mud-palette-success); height:150px; width:230px; border-radius: 20px">
-                            <MudStack Spacing="1" AlignItems="AlignItems.Center" Justify="Justify.Center" Class="mx-2" style="height:100%; position:relative">
-                                <MudIcon Size="Size.Large" Icon="@Icons.Material.Filled.DeviceThermostat" Style="font-size: 4em;"></MudIcon>
-                                <MudText style="font-size: 1.1rem; font-weight: 800; text-align:center">Environment Inside Camera Enclosure</MudText>
-                                <MudTooltip Placement="Placement.Top">
-                                    <ChildContent>
-                                        <MudIconButton Size="Size.Small" Color="Color.Inherit" Style="position:absolute; top:7px; right:0" Icon="@Icons.Material.Outlined.Info" />
-                                    </ChildContent>
-                                    <TooltipContent>
-                                        <MudText Typo="Typo.body2"><b>SHT31-D sensor placed inside the camera enclosure.</b></MudText>
-                                        <MudText Typo="Typo.body2">Used to monitor the camera's internal envoronment</MudText>
-                                        <MudText Typo="Typo.body2">in order to detect water leaks in the sealent and </MudText>
-                                        <MudText Typo="Typo.body2">monitor tempreture anomalyies.</MudText>
-                                    </TooltipContent>
-                                </MudTooltip>
-                            </MudStack>
-                        </MudPaper>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Style="width:100%;">
-                            @if (!_status.HasTelemetry || !_status.TempHumiditySensorPresent)
-                            {
-                                <MudText Typo="Typo.body2" Color="Color.Secondary">Temperature/humidity sensor not detected.</MudText>
-                            }
-                            else
-                            {
-                                <MudStack Style="flex:1; height:100%" Class="mt-2">
-                                    <MudText Color="Color.Success">Tempreture</MudText>
-                                    <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Start">
-                                        <MudText Style="font-size: 1.4rem; font-weight: 500;">@($"{_status.TemperatureC:0.0} C")</MudText>
-                                        @if (_status.TemperatureC>=_settings.SecurityMaxTemperatureC)
-                                        {
-                                            <MudTooltip Color="Color.Error" Text="Check the camera enclosure for overheating and turn the camera off if possible">
-                                                <MudIcon Style="font-size:1.3rem" Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error"></MudIcon>
-                                            </MudTooltip>
-                                        }
-                                    </MudStack>
-                                    <MudText Typo="Typo.caption">Threashold tempreture warning at: <b style="color:var(--mud-palette-warning)">@($"{_settings.SecurityMaxTemperatureC:0.0} C")</b></MudText>
-                                </MudStack>
-                                <MudDivider Style="border-color: white;" DividerType="DividerType.FullWidth" Vertical="true" FlexItem="true" />
-                                <MudStack Style="flex:1; height:100%" Class="mt-2">
-                                    <MudText Color="Color.Success">Humidity</MudText>
-                                    <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Start">
-                                        <MudText Style="font-size: 1.4rem; font-weight: 500;">@($"{_status.HumidityPercent:0.0} %")</MudText>
-                                        @if (_status.HumidityPercent >= _settings.SecurityMaxHumidityPercent)
-                                        {
-                                            <MudTooltip Color="Color.Error" Text="Possible enclosure gasket failure. Check immediately the enclosure for water leakage.">
-                                                <MudIcon Style="font-size:1.3rem" Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error"></MudIcon>
-                                            </MudTooltip>
-                                        }
-                                    </MudStack>          
-                                    <MudText Typo="Typo.caption">Threashold humidity warning at: <b style="color:var(--mud-palette-warning)">@($"{_settings.SecurityMaxHumidityPercent:0.0} %")</b></MudText>
-                                </MudStack>
-                                <MudDivider Style="border-color: white;" Vertical="true" FlexItem="true" />
-                                <MudStack Style="flex:1; height:100%" Class="mt-2">
-                                    <MudText Color="Color.Success">Dew point</MudText>
-                                    <MudText Style="font-size: 1.4rem; font-weight: 500;">@($"{_status.DewPointC:0.0} C")</MudText>
-                                    <MudText Typo="Typo.caption">Tempreture at which fogging of the front camera lens could occur.</MudText>
-                                </MudStack>
-                            }
-
-                        </MudStack>
-                    </MudStack>
+        <div class="security-telemetry">
+            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.End" Class="mb-2 security-toolbar">
+                <MudStack Row="true" Class="security-toolbar-buttons">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.NotificationsActive" Style="height: 40px;"
+                               OnClick="TriggerAsync">
+                        Test alarm
+                    </MudButton>
+                    <MudButton Disabled="!_status.AlarmActive" Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.NotificationsOff" Style="height: 40px;"
+                               OnClick="ResetAsync">
+                        Reset alarm
+                    </MudButton>
                 </MudStack>
-                <div class="px-4 pb-4">
-                    <CameraEnclosureHistoryComponent CameraId="CameraId" />
+                <div class="border-solid border-2 @(!_status.SecurityArmed ? "mud-border-error" : "mud-border-success") pa-1 security-arm-switch">
+                    <MudSwitch T="bool" Value="_status.SecurityArmed" ValueChanged="OnArmChanged" Color="Color.Primary" Disabled="!_isAdmin"
+                               Label="@(_status.SecurityArmed ? "Security armed" : "Security disarmed (maintenance)")" />
                 </div>
-                <AuthorizeView Roles="@Roles.Admin">
-                    <MudIconButton Href="@AppRoutes.SecuritySettings" Size="Size.Small" Icon="@Icons.Material.Filled.Settings" Style="position:absolute; top:2px; right:2px;" />
-                </AuthorizeView>
-            </MudPaper>
-            <MudPaper Height="20" Outlined="true" Style="position:relative; height:300px">
-                <MudStack Justify="Justify.Center" Style="height:100%">
-                    <MudStack Row="true" Class="mx-4" Spacing="5">
-                        <MudStack Justify="Justify.Center">
-                            <MudPaper Style="background-color: var(--mud-palette-primary); height:150px; border-radius: 20px">
-                                <MudStack Spacing="1" AlignItems="AlignItems.Center" Justify="Justify.Center" Class="mx-2" style="height:100%; position:relative">
-                                    <MudIcon Size="Size.Large" Icon="@Icons.Material.Filled.SportsHandball" Style="font-size: 4em;"></MudIcon>
-                                    <MudText style="font-size: 1.1rem; font-weight: 800; text-align:center">Physical Camera Movement</MudText>
+            </MudStack>
+            @if (_status.AlarmActive)
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-3" Icon="@Icons.Material.Filled.GppBad">
+                    Tampering detected. All buzzers are sounding until this alarm is reset.
+                </MudAlert>
+            }
+            <MudStack Spacing="3">
+                <MudPaper Height="20" Outlined="true" Class="security-section security-section-enclosure">
+                    <MudStack Justify="Justify.Center" Class="security-section-content">
+                        <MudStack Row="true" Class="mx-4 security-sensor" Spacing="5">
+                            <MudPaper Class="security-sensor-card security-sensor-card-fixed" Style="background-color: var(--mud-palette-success);">
+                                <MudStack Spacing="1" AlignItems="AlignItems.Center" Justify="Justify.Center" Class="mx-2 security-sensor-title">
+                                    <MudIcon Size="Size.Large" Icon="@Icons.Material.Filled.DeviceThermostat" Class="security-sensor-icon"></MudIcon>
+                                    <MudText style="font-size: 1.1rem; font-weight: 800; text-align:center">Environment Inside Camera Enclosure</MudText>
                                     <MudTooltip Placement="Placement.Top">
                                         <ChildContent>
-                                            <MudIconButton Size="Size.Small" Color="Color.Inherit" Style="position:absolute; top:7px; right:0" Icon="@Icons.Material.Outlined.Info" />
+                                            <MudIconButton Size="Size.Small" Color="Color.Inherit" Class="security-sensor-information" Icon="@Icons.Material.Outlined.Info" />
                                         </ChildContent>
                                         <TooltipContent>
-                                            <MudText Typo="Typo.body2"><b>MPU6050 sensor placed inside the camera enclosure.</b></MudText>
-                                            <MudText Typo="Typo.body2">Used to detect physical movement of the camera.</MudText>
-                                            <MudText Typo="Typo.body2">It can detect small movemets, rotations, impacts</MudText>
-                                            <MudText Typo="Typo.body2">and when the camera is in a free fall.</MudText>
+                                            <MudText Typo="Typo.body2"><b>SHT31-D sensor placed inside the camera enclosure.</b></MudText>
+                                            <MudText Typo="Typo.body2">Used to monitor the camera's internal envoronment</MudText>
+                                            <MudText Typo="Typo.body2">in order to detect water leaks in the sealent and </MudText>
+                                            <MudText Typo="Typo.body2">monitor tempreture anomalyies.</MudText>
                                         </TooltipContent>
                                     </MudTooltip>
                                 </MudStack>
                             </MudPaper>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Class="security-sensor-values">
+                                @if (!_status.HasTelemetry || !_status.TempHumiditySensorPresent)
+                                {
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary">Temperature/humidity sensor not detected.</MudText>
+                                }
+                                else
+                                {
+                                    <MudStack Style="flex:1; height:100%" Class="mt-2">
+                                        <MudText Color="Color.Success">Tempreture</MudText>
+                                        <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Start">
+                                            <MudText Style="font-size: 1.4rem; font-weight: 500;">@($"{_status.TemperatureC:0.0} C")</MudText>
+                                            @if (_status.TemperatureC>=_settings.SecurityMaxTemperatureC)
+                                            {
+                                                <MudTooltip Color="Color.Error" Text="Check the camera enclosure for overheating and turn the camera off if possible">
+                                                    <MudIcon Style="font-size:1.3rem" Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error"></MudIcon>
+                                                </MudTooltip>
+                                            }
+                                        </MudStack>
+                                        <MudText Typo="Typo.caption">Threashold tempreture warning at: <b style="color:var(--mud-palette-warning)">@($"{_settings.SecurityMaxTemperatureC:0.0} C")</b></MudText>
+                                    </MudStack>
+                                    <MudDivider Style="border-color: white;" DividerType="DividerType.FullWidth" Vertical="true" FlexItem="true" />
+                                    <MudStack Style="flex:1; height:100%" Class="mt-2">
+                                        <MudText Color="Color.Success">Humidity</MudText>
+                                        <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Start">
+                                            <MudText Style="font-size: 1.4rem; font-weight: 500;">@($"{_status.HumidityPercent:0.0} %")</MudText>
+                                            @if (_status.HumidityPercent >= _settings.SecurityMaxHumidityPercent)
+                                            {
+                                                <MudTooltip Color="Color.Error" Text="Possible enclosure gasket failure. Check immediately the enclosure for water leakage.">
+                                                    <MudIcon Style="font-size:1.3rem" Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Error"></MudIcon>
+                                                </MudTooltip>
+                                            }
+                                        </MudStack>          
+                                        <MudText Typo="Typo.caption">Threashold humidity warning at: <b style="color:var(--mud-palette-warning)">@($"{_settings.SecurityMaxHumidityPercent:0.0} %")</b></MudText>
+                                    </MudStack>
+                                    <MudDivider Style="border-color: white;" Vertical="true" FlexItem="true" />
+                                    <MudStack Style="flex:1; height:100%" Class="mt-2">
+                                        <MudText Color="Color.Success">Dew point</MudText>
+                                        <MudText Style="font-size: 1.4rem; font-weight: 500;">@($"{_status.DewPointC:0.0} C")</MudText>
+                                        <MudText Typo="Typo.caption">Tempreture at which fogging of the front camera lens could occur.</MudText>
+                                    </MudStack>
+                                }
+
+                            </MudStack>
                         </MudStack>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Style="width:100%;">
-                            @if (!_status.HasTelemetry || !_status.MotionSensorPresent)
-                            {
-                                <MudText Typo="Typo.body2" Color="Color.Secondary">Motion sensor not detected.</MudText>
-                            }
-                            else
-                            {
-                                <MudStack Style="flex:1; height:100%" Spacing="0" Class="mt-2">
-                                    <MudText Color="Color.Primary">Detected Movement Events</MudText>
-                                    <MudStack AlignItems="AlignItems.Center" Justify="Justify.FlexStart" Row="true" Wrap="Wrap.Wrap">
-                                        @if (_status.MotionEvents == CameraMotionEvents.None && !_status.MotionActive)
+                    </MudStack>
+                    <div class="px-4 pb-4">
+                        <CameraEnclosureHistoryComponent CameraId="CameraId" />
+                    </div>
+                    <AuthorizeView Roles="@Roles.Admin">
+                        <MudIconButton Href="@AppRoutes.SecuritySettings" Size="Size.Small" Icon="@Icons.Material.Filled.Settings" Style="position:absolute; top:2px; right:2px;" />
+                    </AuthorizeView>
+                </MudPaper>
+                <MudPaper Height="20" Outlined="true" Class="security-section security-section-movement">
+                    <MudStack Justify="Justify.Center" Class="security-section-content">
+                        <MudStack Row="true" Class="mx-4 security-sensor" Spacing="5">
+                            <MudStack Justify="Justify.Center">
+                                <MudPaper Class="security-sensor-card" Style="background-color: var(--mud-palette-primary);">
+                                    <MudStack Spacing="1" AlignItems="AlignItems.Center" Justify="Justify.Center" Class="mx-2 security-sensor-title">
+                                        <MudIcon Size="Size.Large" Icon="@Icons.Material.Filled.SportsHandball" Class="security-sensor-icon"></MudIcon>
+                                        <MudText style="font-size: 1.1rem; font-weight: 800; text-align:center">Physical Camera Movement</MudText>
+                                        <MudTooltip Placement="Placement.Top">
+                                            <ChildContent>
+                                                <MudIconButton Size="Size.Small" Color="Color.Inherit" Class="security-sensor-information" Icon="@Icons.Material.Outlined.Info" />
+                                            </ChildContent>
+                                            <TooltipContent>
+                                                <MudText Typo="Typo.body2"><b>MPU6050 sensor placed inside the camera enclosure.</b></MudText>
+                                                <MudText Typo="Typo.body2">Used to detect physical movement of the camera.</MudText>
+                                                <MudText Typo="Typo.body2">It can detect small movemets, rotations, impacts</MudText>
+                                                <MudText Typo="Typo.body2">and when the camera is in a free fall.</MudText>
+                                            </TooltipContent>
+                                        </MudTooltip>
+                                    </MudStack>
+                                </MudPaper>
+                            </MudStack>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Class="security-sensor-values">
+                                @if (!_status.HasTelemetry || !_status.MotionSensorPresent)
+                                {
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary">Motion sensor not detected.</MudText>
+                                }
+                                else
+                                {
+                                    <MudStack Style="flex:1; height:100%" Spacing="0" Class="mt-2">
+                                        <MudText Color="Color.Primary">Detected Movement Events</MudText>
+                                        <MudStack AlignItems="AlignItems.Center" Justify="Justify.FlexStart" Row="true" Wrap="Wrap.Wrap">
+                                            @if (_status.MotionEvents == CameraMotionEvents.None && !_status.MotionActive)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Color="Color.Success">Idle</MudChip>
+                                            }
+                                            else
+                                            {
+                                                @if (_status.MotionEvents.HasFlag(CameraMotionEvents.Movement))
+                                                {
+                                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">Movement</MudChip>
+                                                }
+                                                @if (_status.MotionEvents.HasFlag(CameraMotionEvents.Impact))
+                                                {
+                                                    <MudChip T="string" Size="Size.Small" Color="Color.Error">Impact</MudChip>
+                                                }
+                                                @if (_status.MotionEvents.HasFlag(CameraMotionEvents.Fall))
+                                                {
+                                                    <MudChip T="string" Size="Size.Small" Color="Color.Error">Fall</MudChip>
+                                                }
+                                                @if (_status.MotionEvents.HasFlag(CameraMotionEvents.Rotation))
+                                                {
+                                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning">Rotation</MudChip>
+                                                }
+                                            }
+                                        </MudStack>    
+                                        <MudSpacer></MudSpacer>
+                                        <MudText Typo="Typo.caption" Style="text-align:justify">When movement events are detected, they will stack and continue to accumulate until the camera alarm is reset.</MudText>
+                                    </MudStack>
+                                    <MudDivider Style="border-color: white;" DividerType="DividerType.FullWidth" Vertical="true" FlexItem="true" />
+                                    <MudStack Style="flex:2; height:100%" Class="mt-2">
+                                        <MudText Color="Color.Primary">Movement Thresholds Adjustments (per camera)</MudText>
+                                        <MudNumericField T="double" Label="Increased Movement Threshold (g)" HideSpinButtons="true" Variant="Variant.Outlined" Min="0" Step="0.2" Disabled="!_isAdmin"
+                                                         Value="_movementThresholdOffset" ValueChanged="OnMovementThresholdChanged" />
+                                        <MudNumericField T="double" Label="Increased Rotation Threshold (deg/s)" HideSpinButtons="true" Variant="Variant.Outlined" Min="0" Step="5" Disabled="!_isAdmin"
+                                                         Value="_rotationThresholdOffset" ValueChanged="OnRotationThresholdChanged" />
+                                        <MudText Typo="Typo.caption">Increase these to widen the movement dead zone and suppress false detections. 0 = no dead zone.</MudText>
+                                    </MudStack>
+                                }
+                            </MudStack>
+                        </MudStack>
+                    </MudStack>
+                </MudPaper>
+                <MudPaper Height="20" Outlined="true" Class="security-section security-section-lid">
+                    <MudStack Justify="Justify.Center" Class="security-section-content">
+                        <MudStack Row="true" Class="mx-4 security-sensor" Spacing="5">
+                            <MudPaper Class="security-sensor-card security-sensor-card-fixed" Style="background-color: var(--mud-palette-error);">
+                                <MudStack Spacing="1" AlignItems="AlignItems.Center" Justify="Justify.Center" Class="mx-2 security-sensor-title">
+                                    <MudIcon Size="Size.Large" Icon="@Icons.Material.Filled.BrokenImage" Class="security-sensor-icon"></MudIcon>
+                                    <MudText style="font-size: 1.1rem; font-weight: 800; text-align:center">Camera Lid Removal Detection</MudText>
+                                    <MudTooltip Placement="Placement.Top">
+                                        <ChildContent>
+                                            <MudIconButton Size="Size.Small" Color="Color.Inherit" Class="security-sensor-information" Icon="@Icons.Material.Outlined.Info" />
+                                        </ChildContent>
+                                        <TooltipContent>
+                                            <MudText Typo="Typo.body2"><b>Magnetic detecion switch with a magnet inside the camera lid</b></MudText>
+                                            <MudText Typo="Typo.body2">Used to detect unauthorized camera disasembly.</MudText>
+                                        </TooltipContent>
+                                    </MudTooltip>
+                                </MudStack>
+                            </MudPaper>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Class="security-sensor-values">
+                                <MudStack Style="flex:1; height:100%" Class="mt-2">
+                                    <MudText Color="Color.Success">Lid Status</MudText>
+                                    <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Start">
+                                        @if (!_status.CaseSensorInstalled)
                                         {
-                                            <MudChip T="string" Size="Size.Small" Color="Color.Success">Idle</MudChip>
+                                            <MudChip T="string" Size="Size.Small" Color="Color.Default">Disabled</MudChip>
+                                        }
+                                        else if (_status.CaseOpen)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Filled.LockOpen">Open</MudChip>
                                         }
                                         else
                                         {
-                                            @if (_status.MotionEvents.HasFlag(CameraMotionEvents.Movement))
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning">Movement</MudChip>
-                                            }
-                                            @if (_status.MotionEvents.HasFlag(CameraMotionEvents.Impact))
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Error">Impact</MudChip>
-                                            }
-                                            @if (_status.MotionEvents.HasFlag(CameraMotionEvents.Fall))
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Error">Fall</MudChip>
-                                            }
-                                            @if (_status.MotionEvents.HasFlag(CameraMotionEvents.Rotation))
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Warning">Rotation</MudChip>
-                                            }
+                                            <MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Filled.Lock">Closed</MudChip>
                                         }
-                                    </MudStack>    
-                                    <MudSpacer></MudSpacer>
-                                    <MudText Typo="Typo.caption" Style="text-align:justify">When movement events are detected, they will stack and continue to accumulate until the camera alarm is reset.</MudText>
+                                    </MudStack>
+                                    <MudText Typo="Typo.caption">If this switch is not installed, it can be disabled.</MudText>
                                 </MudStack>
                                 <MudDivider Style="border-color: white;" DividerType="DividerType.FullWidth" Vertical="true" FlexItem="true" />
                                 <MudStack Style="flex:2; height:100%" Class="mt-2">
-                                    <MudText Color="Color.Primary">Movement Thresholds Adjustments (per camera)</MudText>
-                                    <MudNumericField T="double" Label="Increased Movement Threshold (g)" HideSpinButtons="true" Variant="Variant.Outlined" Min="0" Step="0.2" Disabled="!_isAdmin"
-                                                     Value="_movementThresholdOffset" ValueChanged="OnMovementThresholdChanged" />
-                                    <MudNumericField T="double" Label="Increased Rotation Threshold (deg/s)" HideSpinButtons="true" Variant="Variant.Outlined" Min="0" Step="5" Disabled="!_isAdmin"
-                                                     Value="_rotationThresholdOffset" ValueChanged="OnRotationThresholdChanged" />
-                                    <MudText Typo="Typo.caption">Increase these to widen the movement dead zone and suppress false detections. 0 = no dead zone.</MudText>
-                                </MudStack>
-                            }
-                        </MudStack>
-                    </MudStack>
-                </MudStack>
-            </MudPaper>
-            <MudPaper Height="20" Outlined="true" Style="position:relative; height:200px">
-                <MudStack Justify="Justify.Center" Style="height:100%">
-                    <MudStack Row="true" Class="mx-4" Spacing="5">
-                        <MudPaper Style="background-color: var(--mud-palette-error); height:150px; width:230px; border-radius: 20px">
-                            <MudStack Spacing="1" AlignItems="AlignItems.Center" Justify="Justify.Center" Class="mx-2" style="height:100%; position:relative">
-                                <MudIcon Size="Size.Large" Icon="@Icons.Material.Filled.BrokenImage" Style="font-size: 4em;"></MudIcon>
-                                <MudText style="font-size: 1.1rem; font-weight: 800; text-align:center">Camera Lid Removal Detection</MudText>
-                                <MudTooltip Placement="Placement.Top">
-                                    <ChildContent>
-                                        <MudIconButton Size="Size.Small" Color="Color.Inherit" Style="position:absolute; top:7px; right:0" Icon="@Icons.Material.Outlined.Info" />
-                                    </ChildContent>
-                                    <TooltipContent>
-                                        <MudText Typo="Typo.body2"><b>Magnetic detecion switch with a magnet inside the camera lid</b></MudText>
-                                        <MudText Typo="Typo.body2">Used to detect unauthorized camera disasembly.</MudText>
-                                    </TooltipContent>
-                                </MudTooltip>
-                            </MudStack>
-                        </MudPaper>
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Style="width:100%;">
-                            <MudStack Style="flex:1; height:100%" Class="mt-2">
-                                <MudText Color="Color.Success">Lid Status</MudText>
-                                <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Start">
-                                    @if (!_status.CaseSensorInstalled)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Default">Disabled</MudChip>
-                                    }
-                                    else if (_status.CaseOpen)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Error" Icon="@Icons.Material.Filled.LockOpen">Open</MudChip>
-                                    }
-                                    else
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Success" Icon="@Icons.Material.Filled.Lock">Closed</MudChip>
-                                    }
-                                </MudStack>
-                                <MudText Typo="Typo.caption">If this switch is not installed, it can be disabled.</MudText>
-                            </MudStack>
-                            <MudDivider Style="border-color: white;" DividerType="DividerType.FullWidth" Vertical="true" FlexItem="true" />
-                            <MudStack Style="flex:2; height:100%" Class="mt-2">
-                                <MudText Color="Color.Success">Configuration</MudText>
-                                <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Start">
-                                    <MudSwitch T="bool" Value="_status.CaseSensorInstalled" ValueChanged="OnCaseSensorChanged" Color="Color.Secondary" Disabled="!_isAdmin"
-                                               Label="@(_status.CaseSensorInstalled ? "Case sensor installed" : "Case sensor disabled")" />
+                                    <MudText Color="Color.Success">Configuration</MudText>
+                                    <MudStack Row="true" Spacing="0" AlignItems="AlignItems.Start">
+                                        <MudSwitch T="bool" Value="_status.CaseSensorInstalled" ValueChanged="OnCaseSensorChanged" Color="Color.Secondary" Disabled="!_isAdmin"
+                                                   Label="@(_status.CaseSensorInstalled ? "Case sensor installed" : "Case sensor disabled")" />
+                                    </MudStack>
                                 </MudStack>
                             </MudStack>
                         </MudStack>
                     </MudStack>
-                </MudStack>
-            </MudPaper>
-        </MudStack>
+                </MudPaper>
+            </MudStack>
+        </div>
     </DialogContent>
     <DialogActions>
         <MudButton Color="Color.Primary" OnClick="Close">Close</MudButton>

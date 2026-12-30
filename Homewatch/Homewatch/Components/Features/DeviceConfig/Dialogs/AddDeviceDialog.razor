@@ -14,7 +14,7 @@
             <MudTimeline 
                 TimelineOrientation="TimelineOrientation.Horizontal" 
                 TimelinePosition="TimelinePosition.Top">
-                <MudTimelineItem Color="GetActiveColor(0)" Variant="Variant.Outlined" Size="Size.Medium">
+                <MudTimelineItem Class="@GetStepClass(0)" Color="GetActiveColor(0)" Variant="Variant.Outlined" Size="Size.Medium">
                     <ItemContent>
                         <MudAlert NoIcon="true" Severity="GetActiveSeverity(0)">Select the device type and category</MudAlert>
                     </ItemContent>
@@ -22,7 +22,7 @@
                         <MudText>1</MudText>
                     </ItemDot>
                 </MudTimelineItem>
-                <MudTimelineItem Color="GetActiveColor(1)" Variant="Variant.Outlined" Size="Size.Medium">
+                <MudTimelineItem Class="@GetStepClass(1)" Color="GetActiveColor(1)" Variant="Variant.Outlined" Size="Size.Medium">
                     <ItemContent>
                         <MudAlert NoIcon="true" Severity="GetActiveSeverity(1)">Select your server's network adapter</MudAlert>
                     </ItemContent>
@@ -30,7 +30,7 @@
                         <MudText>2</MudText>
                     </ItemDot>
                 </MudTimelineItem>
-                <MudTimelineItem Color="GetActiveColor(2)" Variant="Variant.Outlined" Size="Size.Medium">
+                <MudTimelineItem Class="@GetStepClass(2)" Color="GetActiveColor(2)" Variant="Variant.Outlined" Size="Size.Medium">
                     <ItemContent>
                         <MudAlert NoIcon="true" Severity="GetActiveSeverity(2)">Enter your WIFI credentials</MudAlert>
                     </ItemContent>
@@ -38,7 +38,7 @@
                         <MudText>3</MudText>
                     </ItemDot>
                 </MudTimelineItem>
-                <MudTimelineItem Color="GetActiveColor(3)" Variant="Variant.Outlined" Size="Size.Medium">
+                <MudTimelineItem Class="@GetStepClass(3)" Color="GetActiveColor(3)" Variant="Variant.Outlined" Size="Size.Medium">
                     <ItemContent>
                         <MudAlert NoIcon="true" Severity="GetActiveSeverity(3)">Upload credentials to the device</MudAlert>
                     </ItemContent>
@@ -46,7 +46,7 @@
                         <MudText>4</MudText>
                     </ItemDot>
                 </MudTimelineItem>
-                <MudTimelineItem Color="GetActiveColor(4)" Variant="Variant.Outlined" Size="Size.Medium">
+                <MudTimelineItem Class="@GetStepClass(4)" Color="GetActiveColor(4)" Variant="Variant.Outlined" Size="Size.Medium">
                     <ItemContent>
                         <MudAlert NoIcon="true" Severity="GetActiveSeverity(4)">Configure device's settings</MudAlert>
                     </ItemContent>
@@ -203,7 +203,7 @@
     private string GetContentStyle()
     {
         return IsStepFillingDialog()
-            ? "display: flex; flex-direction: column; overflow: hidden;"
+            ? "display: flex; flex-direction: column; overflow: hidden auto;"
             : "display: flex; flex-direction: column;";
     }
 
@@ -217,6 +217,11 @@
     private bool IsBackDisabled()
     {
         return _currentStep == 0 || _currentStep == _maxStep || model.IsPaired;
+    }
+
+    private string GetStepClass(int step)
+    {
+        return step == _currentStep ? "wizard-step-current" : string.Empty;
     }
 
     private Color GetActiveColor(int step)

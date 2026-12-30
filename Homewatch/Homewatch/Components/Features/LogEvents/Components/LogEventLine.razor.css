@@ -111,5 +111,24 @@ div.log-event-text {
 @media (max-width: 767px) {
     .log-event {
         --log-event-indent: 0px;
+        padding-right: 16px;
+    }
+
+    .log-event ::deep .log-event-copy {
+        margin-right: 0;
+    }
+
+    .log-event ::deep .log-event-copy .mud-icon-button {
+        background: #2b2b2b;
+    }
+}
+
+@media (hover: none) {
+    .log-event:not(:hover) ::deep .log-event-copy {
+        display: none;
+    }
+
+    .log-event ::deep .log-event-copy .mud-icon-button {
+        padding: 8px;
     }
 }

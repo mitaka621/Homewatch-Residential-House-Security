@@ -16,8 +16,8 @@
         <MudText Typo="Typo.h5" Class="brand-text">Homewatch</MudText>
         <NotificationIsland />
         <MudSpacer />
-        <VideoExportManager/>
-        <UserMenu />
+        <VideoExportManager @ref="_videoExportManager" OnActiveExportsCountChanged="count => _activeExportsCount = count" />
+        <UserMenu ActiveExportsCount="_activeExportsCount" OnVideoExportsOpened="() => _videoExportManager.OpenAsync()" />
     </MudAppBar>
     
     <MudDrawer Open="@_desktopDrawerOpen" 
@@ -29,12 +29,11 @@
         <NavMenu />
     </MudDrawer>
     
-    <MudDrawer Open="@_mobileDrawerOpen"
+    <MudDrawer @bind-Open="_mobileDrawerOpen"
                Elevation="2"
                Variant="DrawerVariant.Temporary"
                ClipMode="DrawerClipMode.Never"
-               Class="drawer mobile-drawer"
-               OnOpenChanged="@OnMobileDrawerOpenChanged">
+               Class="drawer mobile-drawer">
         <NavMenu />
     </MudDrawer>
     
@@ -54,6 +53,8 @@
     private bool _mobileDrawerOpen = false;
     private DrawerVariant _drawerVariant = DrawerVariant.Mini;
     private bool _openMiniOnHover = true;
+    private int _activeExportsCount;
+    private VideoExportManager _videoExportManager = null!;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -67,12 +68,6 @@
     private void ToggleMobileDrawer()
     {
         _mobileDrawerOpen = !_mobileDrawerOpen;
-        StateHasChanged();
-    }
-
-    private void OnMobileDrawerOpenChanged(bool isOpen)
-    {
-        _mobileDrawerOpen = isOpen;
         StateHasChanged();
     }
 

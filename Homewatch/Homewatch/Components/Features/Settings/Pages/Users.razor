@@ -18,91 +18,94 @@
 
 <MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
     <PageLoader IsLoading="_isLoading" Message="Loading users...">
-        <MudDataGrid T="UserListItemDto"
-                     Items="_users"
-                     QuickFilter="_quickFilter"
-                     Hideable="true"
-                     Dense="true"
-                     Hover="true"
-                     Bordered="true"
-                     Striped="true"
-                     Filterable="false"
-                     SortMode="SortMode.Multiple"
-                     Groupable="false">
-            <ToolBarContent>
-                <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
-                    <MudIcon Icon="@Icons.Material.Filled.PeopleAlt" Color="Color.Primary" />
-                    <MudText Typo="Typo.h4">Users</MudText>
-                </MudStack>
-                <MudSpacer />
-                <MudTextField @bind-Value="_searchString"
-                              Placeholder="Search"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Search"
-                              IconSize="Size.Medium"
-                              Class="mt-0"
-                              DebounceInterval="200"
-                              Immediate="true" />
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Primary"
-                           StartIcon="@Icons.Material.Filled.PersonAdd"
-                           OnClick="ShowAddUserDialogAsync"
-                           Class="ml-2">
-                    <MudText>Add User</MudText>
-                </MudButton>
-            </ToolBarContent>
-            <Columns>
-                <PropertyColumn Property="x => x.UserName" Title="Username" />
-                <PropertyColumn Property="x => x.Email" Title="Email" />
-                <TemplateColumn Title="Roles" Sortable="false">
-                    <CellTemplate>
-                        <MudStack Row Spacing="1" Wrap="Wrap.Wrap">
-                            @foreach (var role in context.Item.Roles)
+        <div class="users-table">
+            <MudDataGrid T="UserListItemDto"
+                         Items="_users"
+                         QuickFilter="_quickFilter"
+                         Hideable="true"
+                         Dense="true"
+                         Hover="true"
+                         Bordered="true"
+                         Striped="true"
+                         Filterable="false"
+                         SortMode="SortMode.Multiple"
+                         Groupable="false"
+                         Breakpoint="Breakpoint.Sm">
+                <ToolBarContent>
+                    <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
+                        <MudIcon Icon="@Icons.Material.Filled.PeopleAlt" Color="Color.Primary" />
+                        <MudText Typo="Typo.h4">Users</MudText>
+                    </MudStack>
+                    <MudSpacer />
+                    <MudTextField @bind-Value="_searchString"
+                                  Placeholder="Search"
+                                  Adornment="Adornment.Start"
+                                  AdornmentIcon="@Icons.Material.Filled.Search"
+                                  IconSize="Size.Medium"
+                                  Class="mt-0"
+                                  DebounceInterval="200"
+                                  Immediate="true" />
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.PersonAdd"
+                               OnClick="ShowAddUserDialogAsync"
+                               Class="ml-2">
+                        <MudText>Add User</MudText>
+                    </MudButton>
+                </ToolBarContent>
+                <Columns>
+                    <PropertyColumn Property="x => x.UserName" Title="Username" />
+                    <PropertyColumn Property="x => x.Email" Title="Email" />
+                    <TemplateColumn Title="Roles" Sortable="false">
+                        <CellTemplate>
+                            <MudStack Row Spacing="1" Wrap="Wrap.Wrap">
+                                @foreach (var role in context.Item.Roles)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Color="@GetRoleColor(role.Name)">@role.Name</MudChip>
+                                }
+                            </MudStack>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="Status" Sortable="false">
+                        <CellTemplate>
+                            @if (context.Item.IsFirstTimeSetup)
                             {
-                                <MudChip T="string" Size="Size.Small" Color="@GetRoleColor(role.Name)">@role.Name</MudChip>
+                                <MudChip T="string" Size="Size.Small" Color="Color.Warning">Awaiting password change</MudChip>
                             }
-                        </MudStack>
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="Status" Sortable="false">
-                    <CellTemplate>
-                        @if (context.Item.IsFirstTimeSetup)
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Warning">Awaiting password change</MudChip>
-                        }
-                        else
-                        {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Success">Active</MudChip>
-                        }
-                    </CellTemplate>
-                </TemplateColumn>
-                <TemplateColumn Title="Actions" Sortable="false" HeaderStyle="width: 120px;">
-                    <CellTemplate>
-                        <MudStack Row Spacing="1">
-                            <MudTooltip Text="Edit user">
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit"
-                                               Size="Size.Small"
-                                               Color="Color.Primary"
-                                               OnClick="() => ShowEditUserDialogAsync(context.Item)" />
-                            </MudTooltip>
-                            <MudTooltip Text="@GetDeleteTooltip(context.Item)">
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                               Size="Size.Small"
-                                               Color="Color.Error"
-                                               Disabled="@(!CanDelete(context.Item))"
-                                               OnClick="() => ShowDeleteDialogAsync(context.Item)" />
-                            </MudTooltip>
-                        </MudStack>
-                    </CellTemplate>
-                </TemplateColumn>
-            </Columns>
-            <PagerContent>
-                <MudDataGridPager T="UserListItemDto" />
-            </PagerContent>
-            <NoRecordsContent>
-                <MudText Align="Align.Center" Class="pa-4">No users match the current filter.</MudText>
-            </NoRecordsContent>
-        </MudDataGrid>
+                            else
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Success">Active</MudChip>
+                            }
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="Actions" Sortable="false" HeaderStyle="width: 120px;">
+                        <CellTemplate>
+                            <MudStack Row Spacing="1">
+                                <MudTooltip Text="Edit user">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                                   Size="Size.Small"
+                                                   Color="Color.Primary"
+                                                   OnClick="() => ShowEditUserDialogAsync(context.Item)" />
+                                </MudTooltip>
+                                <MudTooltip Text="@GetDeleteTooltip(context.Item)">
+                                    <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                                                   Size="Size.Small"
+                                                   Color="Color.Error"
+                                                   Disabled="@(!CanDelete(context.Item))"
+                                                   OnClick="() => ShowDeleteDialogAsync(context.Item)" />
+                                </MudTooltip>
+                            </MudStack>
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <PagerContent>
+                    <MudDataGridPager T="UserListItemDto" />
+                </PagerContent>
+                <NoRecordsContent>
+                    <MudText Align="Align.Center" Class="pa-4">No users match the current filter.</MudText>
+                </NoRecordsContent>
+            </MudDataGrid>
+        </div>
     </PageLoader>
 </MudContainer>
 

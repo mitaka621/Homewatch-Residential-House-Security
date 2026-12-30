@@ -68,7 +68,7 @@
     }
     else
     {
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
             <MudButton Variant="Variant.Text"
                        Color="Color.Primary"
                        StartIcon="@Icons.Material.Filled.ArrowBack"
@@ -90,7 +90,7 @@
             <MudSpacer />
             @if (_filteredDeviceTypeCount.HasValue)
             {
-                <MudText Typo="Typo.body2" Class="mud-text-secondary">@GetDeviceTypeCountText(_filteredDeviceTypeCount.Value)</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary ms-auto">@GetDeviceTypeCountText(_filteredDeviceTypeCount.Value)</MudText>
             }
         </MudStack>
 

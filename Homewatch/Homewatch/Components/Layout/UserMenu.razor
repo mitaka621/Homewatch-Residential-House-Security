@@ -9,11 +9,13 @@
                  ListClass="header-menu-popover-list">
             <ActivatorContent>
                 <span class="user-menu-activator">
-                    <MudAvatar Color="Color.Primary"
-                               Size="Size.Medium"
-                               Class="user-menu-avatar">
-                        @GetInitial(context.User.Identity?.Name)
-                    </MudAvatar>
+                    <MudBadge Overlap="true" Origin="Origin.TopLeft" Color="Color.Error" Content="ActiveExportsCount" Visible="ActiveExportsCount > 0" BadgeClass="user-menu-badge">
+                        <MudAvatar Color="Color.Primary"
+                                   Size="Size.Medium"
+                                   Class="user-menu-avatar">
+                            @GetInitial(context.User.Identity?.Name)
+                        </MudAvatar>
+                    </MudBadge>
                 </span>
             </ActivatorContent>
             <ChildContent>
@@ -22,6 +24,14 @@
                         <span class="header-menu-title">@context.User.Identity?.Name</span>
                     </div>
                     <div class="header-menu-list">
+                        <button type="button" class="header-menu-row user-menu-exports" @onclick="OpenVideoExportsAsync">
+                            <MudIcon Icon="@Icons.Material.Filled.Downloading" Size="Size.Small" />
+                            <span>Video Exports</span>
+                            @if (ActiveExportsCount > 0)
+                            {
+                                <span class="header-menu-chip header-menu-chip-info">@ActiveExportsCount</span>
+                            }
+                        </button>
                         <button type="button" class="header-menu-row" @onclick="OpenUserSettingsAsync">
                             <MudIcon Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Small" />
                             <span>User Settings</span>
@@ -43,14 +53,31 @@
 @code {
     private MudMenu? _menu;
 
+    [Parameter]
+    public int ActiveExportsCount { get; set; }
+
+    [Parameter]
+    public EventCallback OnVideoExportsOpened { get; set; }
+
+    private async Task OpenVideoExportsAsync()
+    {
+        await CloseMenuAsync();
+        await OnVideoExportsOpened.InvokeAsync();
+    }
+
     private async Task OpenUserSettingsAsync()
+    {
+        await CloseMenuAsync();
+
+        _navigationManager.NavigateTo(AppRoutes.UserSettings);
+    }
+
+    private async Task CloseMenuAsync()
     {
         if (_menu != null)
         {
             await _menu.CloseMenuAsync();
         }
-
-        _navigationManager.NavigateTo(AppRoutes.UserSettings);
     }
 
     private static string GetInitial(string? name)

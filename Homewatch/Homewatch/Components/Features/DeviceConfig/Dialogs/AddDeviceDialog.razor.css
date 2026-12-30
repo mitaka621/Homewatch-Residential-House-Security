@@ -10,24 +10,72 @@
 }
 
 .wizard-steps {
+    --step-size: 48px;
+    --current-step-size: 64px;
+    --step-row-height: 96px;
     flex-shrink: 0;
     margin-bottom: 52px;
 }
 
+.wizard-steps ::deep .mud-timeline::before {
+    top: calc(var(--step-row-height) / 2 - 1px);
+}
+
+.wizard-steps ::deep .mud-timeline-item .mud-timeline-item-divider {
+    min-height: var(--step-row-height);
+}
+
+.wizard-steps ::deep .wizard-step-current {
+    --step-size: var(--current-step-size);
+}
+
+.wizard-steps ::deep .mud-timeline-item-dot,
+.wizard-steps ::deep .mud-timeline-item-dot .mud-timeline-item-dot-inner {
+    flex: none;
+    width: var(--step-size);
+    height: var(--step-size);
+    transition: width 0.2s ease, height 0.2s ease;
+}
+
+.wizard-steps ::deep .wizard-step-current .mud-timeline-item-dot {
+    outline: 3px solid #ffffff;
+    outline-offset: 4px;
+}
+
+.wizard-steps ::deep .mud-timeline-item-dot .mud-typography {
+    font-size: calc(var(--step-size) * 0.45);
+    line-height: 1;
+}
+
 @media (max-height: 824px), (max-width: 959px) {
     .wizard-steps {
+        --step-row-height: 84px;
         margin-bottom: 16px;
     }
 
     .wizard-steps ::deep .mud-timeline-item-content {
         display: none;
     }
+}
 
-    .wizard-steps ::deep .mud-timeline-item .mud-timeline-item-divider {
-        min-height: 48px;
+@media (max-width: 767px), (max-height: 500px) {
+    .wizard-steps {
+        --step-size: 40px;
+        --current-step-size: 48px;
+        --step-row-height: 68px;
     }
 
-    .wizard-steps ::deep .mud-timeline::before {
-        top: 23px;
+    .wizard-step-container {
+        flex: none;
+        min-height: auto;
+    }
+
+    .wizard-step-container ::deep .mud-typography-h4 {
+        font-size: 1.5rem;
+    }
+
+    .wizard-step-container ::deep .mud-typography-h5 {
+        font-size: 1.125rem;
+        line-height: 1.4;
     }
 }

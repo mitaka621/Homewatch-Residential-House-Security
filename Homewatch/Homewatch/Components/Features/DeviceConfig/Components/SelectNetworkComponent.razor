@@ -1,41 +1,43 @@
 ﻿@using Homewatch.Contracts.Dtos.LocalNetworkDtos
 
-<MudDataGrid T="LocalNetworkInfoDto" 
-             Items="@_localNetworkInfos"
-             Hideable="true"
-             SelectedItem="@model.LocalNetworkInfo">
-    <ToolBarContent>
-        <MudText Typo="Typo.h4">Select the local network interface to which the device will connect to. </MudText>
-        <MudSpacer />
-        <MudTextField @bind-Value="_searchString"
-                    Placeholder="Search"
-                    Adornment="Adornment.Start"
-                    AdornmentIcon="@Icons.Material.Filled.Search"
-                    IconSize="Size.Medium"
-                    Class="mt-0"
-                    DebounceInterval="200"
-                      OnDebounceIntervalElapsed="SearchForNetwork" />
-    </ToolBarContent>
-    <Columns>
-        <TemplateColumn T="LocalNetworkInfoDto"
-                        Sortable="false"
-                        Filterable="false"
-                        HeaderStyle="width: 56px;">
-            <CellTemplate>
-                <MudCheckBox T="bool"
-                             Color="@(model.LocalNetworkInfo == context.Item?Color.Success:Color.Primary)"
-                             Value="@(model.LocalNetworkInfo == context.Item)"
-                             ValueChanged="@((bool _) => OnRowSelected(context.Item))" />
-            </CellTemplate>
-        </TemplateColumn>
-        <PropertyColumn Property="x => x.LocalIp" Title="Local Ip" Sortable="false" Filterable="false" />
-        <PropertyColumn Property="x => x.Gateway" Title="Gateway" />
-        <PropertyColumn Property="x => x.SubnetMask" Title="Subnet Mask" />
-    </Columns>
-    <PagerContent>
-        <MudDataGridPager T="LocalNetworkInfoDto" />
-    </PagerContent>
-</MudDataGrid>
+<div class="network-selection">
+    <MudDataGrid T="LocalNetworkInfoDto" 
+                 Items="@_localNetworkInfos"
+                 Hideable="true"
+                 SelectedItem="@model.LocalNetworkInfo">
+        <ToolBarContent>
+            <MudText Typo="Typo.h4">Select the local network interface to which the device will connect to. </MudText>
+            <MudSpacer />
+            <MudTextField @bind-Value="_searchString"
+                        Placeholder="Search"
+                        Adornment="Adornment.Start"
+                        AdornmentIcon="@Icons.Material.Filled.Search"
+                        IconSize="Size.Medium"
+                        Class="mt-0"
+                        DebounceInterval="200"
+                          OnDebounceIntervalElapsed="SearchForNetwork" />
+        </ToolBarContent>
+        <Columns>
+            <TemplateColumn T="LocalNetworkInfoDto"
+                            Sortable="false"
+                            Filterable="false"
+                            HeaderStyle="width: 56px;">
+                <CellTemplate>
+                    <MudCheckBox T="bool"
+                                 Color="@(model.LocalNetworkInfo == context.Item?Color.Success:Color.Primary)"
+                                 Value="@(model.LocalNetworkInfo == context.Item)"
+                                 ValueChanged="@((bool _) => OnRowSelected(context.Item))" />
+                </CellTemplate>
+            </TemplateColumn>
+            <PropertyColumn Property="x => x.LocalIp" Title="Local Ip" Sortable="false" Filterable="false" />
+            <PropertyColumn Property="x => x.Gateway" Title="Gateway" />
+            <PropertyColumn Property="x => x.SubnetMask" Title="Subnet Mask" />
+        </Columns>
+        <PagerContent>
+            <MudDataGridPager T="LocalNetworkInfoDto" />
+        </PagerContent>
+    </MudDataGrid>
+</div>
 
 @code {
     private List<LocalNetworkInfoDto> _localNetworkInfos = new();

@@ -170,3 +170,10 @@
         grid-template-columns: minmax(0, 1fr) 544px;
     }
 }
+
+@media not ((hover: hover) and (pointer: fine)) {
+    .fan-control ::deep .fan-zone > .mud-drop-item {
+        height: auto;
+        touch-action: auto !important;
+    }
+}

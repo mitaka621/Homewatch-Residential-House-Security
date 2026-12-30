@@ -23,9 +23,11 @@
 
 <PageLoader IsLoading="_isLoading" Message="Loading dashboard...">
 
-<Dashboard></Dashboard>
+<div class="dashboard-section">
+    <Dashboard></Dashboard>
+</div>
 
-<MudStack Row="true" Spacing="2" Class="mb-4 pt-4">
+<div class="camera-feeds-header mb-4 pt-4">
     <MudText Typo="Typo.h4" Color="Color.Secondary" Class="mb-0">
         <MudIcon Icon="@Icons.Material.Filled.GridView" Class="mr-2 icon-to-hide-on-mobile" />
         Live Camera Feeds
@@ -35,7 +37,7 @@
                        Color="Color.Secondary"
                        OnClick="OpenGridSettingsDialogAsync" />
     </MudTooltip>
-</MudStack>
+</div>
 
 @if (!_cells.Any())
 {
@@ -59,9 +61,10 @@ else
                       ApplyDropClassesOnDragStarted="false"
                       CanDropClass="board-cell-can"
                       NoDropClass="board-cell-no"
+                      ItemDisabled="_ => !_hasMouse"
                       ItemDropped="ItemUpdated">
         <ChildContent>
-            <div class="camera-board" style="--cols:@_camerasPerRow">
+            <div class="camera-board" style="--cols:@_camerasPerRow; --cols-tablet:@Math.Min(_camerasPerRow, 2)">
                 @for (int y = 0; y < _layoutMatrix.Count; y++)
                 {
                     @for (int x = 0; x < _layoutMatrix[y].Length; x++)
@@ -89,6 +92,7 @@ else
     private int _camerasPerRow;
     private MudDropContainer<CameraGridCellDto>? _dropContainer;
     private Guid _userId;
+    private bool _hasMouse;
     private bool _hasRenderedInteractively;
     private bool _isLoading = true;
     private List<UserCameraLayoutItemDto[]> _layoutMatrix = new();
@@ -115,6 +119,8 @@ else
         if (firstRender)
         {
             _hasRenderedInteractively = true;
+            _hasMouse = await _js.InvokeAsync<bool>("hasMousePointer");
+            _dropContainer?.Refresh();
         }
 
         if (!_isLoading && !_boardSized && _cells.Any())

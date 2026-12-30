@@ -87,7 +87,24 @@
 }
 
 @media (max-width: 600px) {
+    .smoke-alarm-panel {
+        padding: 12px;
+    }
+
+    .smoke-alarm-stats {
+        gap: 8px;
+    }
+
+    .smoke-alarm-stat {
+        gap: 8px;
+        padding: 10px;
+    }
+
     .smoke-alarm-stat.with-history {
         grid-column: 1 / -1;
+    }
+
+    .smoke-alarm-stat ::deep .smoke-alarm-stat-value {
+        font-size: 1rem;
     }
 }

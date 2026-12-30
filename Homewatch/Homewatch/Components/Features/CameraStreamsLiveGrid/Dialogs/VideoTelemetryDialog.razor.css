@@ -64,3 +64,9 @@
         padding: 0 !important;
     }
 }
+
+@media (pointer: coarse) {
+    .video-telemetry-toggle ::deep .mud-icon-button {
+        padding: 8px;
+    }
+}

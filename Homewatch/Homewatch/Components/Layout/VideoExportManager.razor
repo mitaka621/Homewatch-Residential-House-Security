@@ -10,13 +10,14 @@
 
 <AuthorizeView>
     <Authorized>
-        <MudMenu @ref="_menu" AnchorOrigin="Origin.BottomRight"
+        <MudMenu @ref="_menu" Class="video-export-menu"
+                 AnchorOrigin="Origin.BottomRight"
                  TransformOrigin="Origin.TopRight"
                  PopoverClass="header-menu-popover"
                  ListClass="header-menu-popover-list">
             <ActivatorContent>
                 <MudBadge Overlap="true" Origin="Origin.TopLeft" Color="Color.Error" Content="_activeExportsCount" Visible="_activeExportsCount>0">
-                    <MudIconButton Style="padding: 0.2rem 0 0 0; margin-right:2rem;" Size="Size.Medium" Color="Color.Default" Icon="@Icons.Material.Filled.Downloading" />
+                    <MudIconButton Class="video-export-button" Size="Size.Medium" Color="Color.Default" Icon="@Icons.Material.Filled.Downloading" />
                 </MudBadge>
             </ActivatorContent>
             <ChildContent>
@@ -122,6 +123,14 @@
 
     private int _activeExportsCount => _exports.Count(x => x.ExportStatus == ExportVideoStatuses.Started);
 
+    [Parameter]
+    public EventCallback<int> OnActiveExportsCountChanged { get; set; }
+
+    public Task OpenAsync()
+    {
+        return _menu.OpenMenuAsync(EventArgs.Empty);
+    }
+
     protected override async Task OnInitializedAsync()
     {
         var authState = await _authenticationStateProvider.GetAuthenticationStateAsync();
@@ -133,6 +142,8 @@
         }
 
         _exports = await _videoExportService.GetExportsForUserAsync(_currentUserId);
+
+        await OnActiveExportsCountChanged.InvokeAsync(_activeExportsCount);
 
         _videoExportNotifier.ExportStatusChanged += OnExportStatusChanged;
         _videoExportNotifier.ExportProgressChanged += OnExportProgressChanged;
@@ -162,6 +173,8 @@
             _progress.Remove(removed.ExportId);
             _cancelling.Remove(removed.ExportId);
 
+            _ = OnActiveExportsCountChanged.InvokeAsync(_activeExportsCount);
+
             StateHasChanged();
         });
     }
@@ -190,6 +203,8 @@
             {
                 _progress.Remove(export.Id);
             }
+
+            _ = OnActiveExportsCountChanged.InvokeAsync(_activeExportsCount);
 
             if (_menu!=null)
             {

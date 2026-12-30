@@ -115,11 +115,25 @@
     line-height: 20px;
 }
 
+@media (max-width: 767px), (max-height: 500px) {
+    .time-range-panel {
+        max-height: calc(100dvh - 72px);
+        overflow-y: auto;
+    }
+
+    .time-range-custom ::deep .mud-picker-static {
+        flex-shrink: 0;
+    }
+
+    .time-range-panel.inline {
+        max-height: none;
+    }
+}
+
 @media (max-width: 600px) {
     .time-range-panel {
         flex-direction: column;
-        max-height: calc(100vh - 120px);
-        overflow-y: auto;
+        width: min(360px, 100vw - 32px);
     }
 
     .time-range-periods {
@@ -133,7 +147,11 @@
     }
 
     .time-range-panel.inline {
-        max-height: none;
+        width: auto;
+    }
+
+    .time-range-custom {
+        width: auto;
     }
 
     .inline .time-range-custom {
@@ -141,13 +159,34 @@
         padding: 16px 0;
     }
 
-    .inline .time-range-custom ::deep .mud-picker-static,
-    .inline .time-range-custom ::deep .mud-picker-content {
+    .time-range-custom ::deep .mud-picker-static,
+    .time-range-custom ::deep .mud-picker-content {
         min-width: 0;
         max-width: 100%;
     }
 
+    .time-range-custom ::deep .mud-picker-static {
+        align-self: center;
+    }
+
     .inline .time-range-times {
         margin: 0 16px 16px;
+    }
+}
+
+@media (max-width: 374px) {
+    .time-range-custom ::deep .mud-picker-calendar-container {
+        width: 268px;
+    }
+
+    .time-range-custom ::deep .mud-picker-calendar-header-day .mud-day-label,
+    .time-range-custom ::deep .mud-picker-calendar .mud-day {
+        width: 32px;
+        margin: 0 2px;
+    }
+
+    .time-range-custom ::deep .mud-picker-calendar .mud-day.mud-range {
+        width: 36px;
+        margin: 0;
     }
 }

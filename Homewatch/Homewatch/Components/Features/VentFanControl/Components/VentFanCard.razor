@@ -39,7 +39,7 @@
                     }
                     @foreach (var group in Groups.Where(x => x.Id != Fan.GroupId))
                     {
-                        <MudMenuItem Icon="@Icons.Material.Filled.MeetingRoom" OnClick="() => OnMoved.InvokeAsync(group.Id)">Move to @group.Name</MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Filled.MeetingRoom" Style="overflow-wrap: anywhere;" OnClick="() => OnMoved.InvokeAsync(group.Id)">Move to @group.Name</MudMenuItem>
                     }
                     @if (Fan.GroupId != null)
                     {

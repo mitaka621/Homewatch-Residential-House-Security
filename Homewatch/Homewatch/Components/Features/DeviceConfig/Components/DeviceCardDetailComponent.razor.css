@@ -1,0 +1,42 @@
+.device-card-detail {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.device-card-detail ::deep .device-card-detail-icon {
+    margin-right: 8px;
+}
+
+.device-card-detail ::deep .device-card-detail-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 959.98px) {
+    .device-card-detail ::deep .device-card-detail-icon {
+        display: none;
+    }
+
+    .device-card-detail ::deep .device-card-detail-text {
+        flex: 1 1 auto;
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        white-space: normal;
+    }
+
+    .device-card-detail strong {
+        color: var(--mud-palette-text-secondary);
+        font-weight: 400;
+    }
+
+    .device-card-detail-value {
+        flex: none;
+        max-width: 60%;
+        overflow-wrap: anywhere;
+        text-align: right;
+    }
+}

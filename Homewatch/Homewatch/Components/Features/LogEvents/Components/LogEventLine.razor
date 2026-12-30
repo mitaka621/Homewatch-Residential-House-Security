@@ -4,10 +4,10 @@
 @inject IJSRuntime _js
 @inject ISnackbar _snackbar
 
-<div class="log-event @GetLogLevelClass()" @onpointerenter="() => ChangeHovered(true)" @onpointerleave="() => ChangeHovered(false)">
+<div class="log-event @GetLogLevelClass()" @onpointerenter="() => ChangeHovered(true)" @onpointerleave="EndHover">
     @if (_isHovered)
     {
-        <MudTooltip Text="Copy" Placement="Placement.Left" RootClass="log-event-copy">
+        <MudTooltip Text="Copy" Placement="Placement.Left" RootClass="log-event-copy" Class="log-event-tooltip-text">
             <MudIconButton Icon="@Icons.Material.Filled.ContentCopy"
                            Size="Size.Small"
                            Color="Color.Inherit"
@@ -15,11 +15,11 @@
                            aria-label="Copy" />
         </MudTooltip>
     }
-    <MudTooltip Text="@($"{LogEvent.TimestampUtc:yyyy-MM-dd HH:mm:ss.fff} UTC")" Placement="Placement.Top" Disabled="!_isHovered" RootClass="log-event-tooltip">
+    <MudTooltip Text="@($"{LogEvent.TimestampUtc:yyyy-MM-dd HH:mm:ss.fff} UTC")" Placement="Placement.Top" Disabled="!_isHovered" RootClass="log-event-tooltip" Class="log-event-tooltip-text">
         <span class="log-event-time">@GetUserTime()</span>
     </MudTooltip>
     <span class="log-event-level">@GetLogLevelLabel()</span>
-    <MudTooltip Text="@LogEvent.Category" Placement="Placement.Top" Disabled="!_isHovered" RootClass="log-event-tooltip">
+    <MudTooltip Text="@LogEvent.Category" Placement="Placement.Top" Disabled="!_isHovered" RootClass="log-event-tooltip" Class="log-event-tooltip-text">
         <MudChip T="string"
                  Variant="Variant.Outlined"
                  Size="Size.Small"
@@ -55,6 +55,14 @@
     protected override bool ShouldRender()
     {
         return _hasChanged;
+    }
+
+    private void EndHover(PointerEventArgs pointerEvent)
+    {
+        if (pointerEvent.PointerType != "touch")
+        {
+            ChangeHovered(false);
+        }
     }
 
     private void ChangeHovered(bool isHovered)

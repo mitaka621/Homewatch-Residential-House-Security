@@ -92,7 +92,14 @@
 
 @media (max-width: 767px) {
     .log-events-page {
-        height: calc(100vh - var(--mud-appbar-height) - 3rem - 24px);
+        height: calc(100dvh - 3rem - 28px);
+        margin-bottom: -28px;
+    }
+
+    .log-events-console {
+        margin: 0 -24px;
+        border-width: 1px 0 0;
+        border-radius: 0;
     }
 
     .log-events-filters ::deep > .mud-autocomplete {
@@ -103,10 +110,21 @@
     .log-events-filters ::deep > .mud-select:not(.mud-autocomplete) {
         flex: 1 1 120px;
     }
+
+    .log-events-category {
+        max-width: calc(100vw - 80px);
+        overflow-wrap: anywhere;
+    }
 }
 
 @media (min-width: 768px) and (max-width: 1024px) {
     .log-events-page {
         height: calc(100vh - var(--mud-appbar-height) - 72px);
+    }
+}
+
+@media (max-width: 1024px) and (max-height: 599px) {
+    .log-events-page {
+        min-height: 480px;
     }
 }

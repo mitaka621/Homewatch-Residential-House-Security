@@ -3,40 +3,42 @@
 @inject IVideoReplayService _videoReplayService
 @inject IUserTimeZoneService _userTimeZoneService
 
-<MudCard Elevation="4">
-    <MudCardHeader>
-        <CardHeaderContent>
-            <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
-                <MudIcon Icon="@Icons.Material.Filled.BarChart" Color="Color.Primary" />
-                <MudText Typo="Typo.h6">Recorded Video</MudText>
-            </MudStack>
-            <MudText Typo="Typo.body2" Color="Color.Secondary">
-                Video recorded in the last 3 months. Hover over a bar to see how many cameras recorded.
-            </MudText>
-        </CardHeaderContent>
-        <CardHeaderActions>
-            <div class="recorded-video-interval">
-                <MudSelect T="int"
-                           Label="Each bar shows"
-                           Value="_intervalInDays"
-                           ValueChanged="ChangeInterval"
-                           ToStringFunc="GetIntervalName"
-                           Disabled="_isLoading"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense"
-                           Dense="true">
-                    @foreach (var (days, name) in _intervals)
-                    {
-                        <MudSelectItem T="int" Value="days">@name</MudSelectItem>
-                    }
-                </MudSelect>
-            </div>
-        </CardHeaderActions>
-    </MudCardHeader>
-    <MudCardContent>
-        <BarChart Bars="_bars" Description="Recorded video history" Unit="GB" DecimalPlaces="2" IsLoading="_isLoading" />
-    </MudCardContent>
-</MudCard>
+<div class="recorded-video">
+    <MudCard Elevation="4">
+        <MudCardHeader>
+            <CardHeaderContent>
+                <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
+                    <MudIcon Icon="@Icons.Material.Filled.BarChart" Color="Color.Primary" />
+                    <MudText Typo="Typo.h6">Recorded Video</MudText>
+                </MudStack>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Video recorded in the last 3 months. Hover over a bar to see how many cameras recorded.
+                </MudText>
+            </CardHeaderContent>
+            <CardHeaderActions>
+                <div class="recorded-video-interval">
+                    <MudSelect T="int"
+                               Label="Each bar shows"
+                               Value="_intervalInDays"
+                               ValueChanged="ChangeInterval"
+                               ToStringFunc="GetIntervalName"
+                               Disabled="_isLoading"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Dense="true">
+                        @foreach (var (days, name) in _intervals)
+                        {
+                            <MudSelectItem T="int" Value="days">@name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+            </CardHeaderActions>
+        </MudCardHeader>
+        <MudCardContent>
+            <BarChart Bars="_bars" Description="Recorded video history" Unit="GB" DecimalPlaces="2" IsLoading="_isLoading" />
+        </MudCardContent>
+    </MudCard>
+</div>
 
 @code {
     private const int _shownDays = 90;

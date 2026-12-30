@@ -363,7 +363,7 @@ namespace Homewatch.Infrastructure.Repositories
 
             if (!string.IsNullOrEmpty(filterModel.SearchTerm))
             {
-                query = query.Where(x => !string.IsNullOrEmpty(x.Name) && x.Name.Contains(filterModel.SearchTerm, StringComparison.OrdinalIgnoreCase));
+                query = query.Where(x => (x.Name != null && x.Name.Contains(filterModel.SearchTerm)) || x.Id.ToString().Contains(filterModel.SearchTerm));
             }
 
             if (filterModel.SelectedDeviceCategories.Any())

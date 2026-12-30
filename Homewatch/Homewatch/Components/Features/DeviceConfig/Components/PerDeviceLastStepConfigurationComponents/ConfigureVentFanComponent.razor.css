@@ -67,6 +67,12 @@
     gap: 10px;
 }
 
+@media (max-width: 959.98px) {
+    .vent-fan-panel {
+        order: -1;
+    }
+}
+
 @media (min-width: 960px) {
     .vent-fan-layout {
         grid-template-columns: minmax(0, 1fr) 340px;

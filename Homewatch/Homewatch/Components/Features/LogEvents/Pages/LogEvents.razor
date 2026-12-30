@@ -43,8 +43,10 @@
                              Margin="Margin.Dense"
                              aria-label="Class">
                 <ItemTemplate Context="category">
-                    <MudText Typo="Typo.body2">@GetComponentName(category)</MudText>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@category</MudText>
+                    <div class="log-events-category">
+                        <MudText Typo="Typo.body2">@GetComponentName(category)</MudText>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@category</MudText>
+                    </div>
                 </ItemTemplate>
                 <NoItemsTemplate>
                     <MudText Typo="Typo.body2" Class="px-4 py-1">No matching class</MudText>

@@ -62,7 +62,7 @@
         transform: scale(1.05) !important;
     }
 
-@@media (max-width: 768px) {
+@media (max-width: 768px) {
     .fullscreen-qr-header {
         padding: 12px 16px;
     }

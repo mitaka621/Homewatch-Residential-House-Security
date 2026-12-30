@@ -172,7 +172,7 @@
         const markers = [createMarker(instance, series, highest, instance.readColor("tertiary"), "top")];
 
         if (lowest[1] !== highest[1]) {
-            const spaceBelow = LAYOUTS[instance.options.size].valuePadding / 2;
+            const spaceBelow = LAYOUTS[instance.options.size].valuePadding * 0.7;
             const valueRange = series.maximumValue ?? highest[1] - lowest[1];
             const isOnFloor = lowest[1] >= 0 && lowest[1] < valueRange * spaceBelow;
 

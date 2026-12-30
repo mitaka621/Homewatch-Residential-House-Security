@@ -107,4 +107,20 @@
         border-bottom: none;
         border-right: 1px solid rgba(119, 107, 231, 0.25);
     }
+
+    .category-preview-upload ::deep .mud-icon-button {
+        padding: 10px;
+    }
+}
+
+@media (max-width: 767px) {
+    .category-panel {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .category-preview {
+        height: 180px;
+        border-right: none;
+        border-bottom: 1px solid rgba(119, 107, 231, 0.25);
+    }
 }

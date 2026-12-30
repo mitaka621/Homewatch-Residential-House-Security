@@ -1,4 +1,5 @@
 @attribute [Route(AppRoutes.AllDevicesConfig)]
+@using Homewatch.Components.Features.DeviceConfig.Components
 @using Homewatch.Contracts.Constants
 @using Homewatch.Contracts.Enums
 @using Microsoft.AspNetCore.Authorization
@@ -16,89 +17,118 @@
 
 <PageTitle>Device Configuration - Homewatch</PageTitle>
 
-<MudText Typo="Typo.h3" Class="mb-4" Color="Color.Primary">
-    Camera Configuration
-</MudText>
+<div class="devices-phone-header d-md-none">
+    <MudText Typo="Typo.h3" Color="Color.Primary">Devices</MudText>
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Add"
+               OnClick="AddDevice"
+               Disabled="_isLoading">
+        Add Device
+    </MudButton>
+</div>
+<div class="d-none d-md-block">
+    <MudText Typo="Typo.h3" Class="mb-4" Color="Color.Primary">
+        Camera Configuration
+    </MudText>
+</div>
 <PageLoader IsLoading="_isLoading" Message="Loading cameras...">
-    <MudPaper Elevation="4" Class="pa-6 mb-6" Style="position:relative">
-        <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-            <div>
-                <MudText Typo="Typo.h5" Color="Color.Secondary" Class="mb-2">
-                    <MudIcon Icon="@Icons.Material.Filled.Search" Class="mr-2" />
-                    Device Preprovisioning
-                </MudText>
-                <MudText Typo="Typo.body1" Color="Color.Secondary">
-                    Complete the setup wizard in order to add a new device
-                </MudText>
+    <div class="d-none d-md-block">
+        <MudPaper Elevation="4" Class="pa-6 mb-6" Style="position:relative">
+            <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="flex-wrap">
+                <div>
+                    <MudText Typo="Typo.h5" Color="Color.Secondary" Class="mb-2">
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Class="mr-2" />
+                        Device Preprovisioning
+                    </MudText>
+                    <MudText Typo="Typo.body1" Color="Color.Secondary">
+                        Complete the setup wizard in order to add a new device
+                    </MudText>
+                </div>
+                <MudButton Variant="Variant.Filled"
+                            Color="Color.Primary"
+                            Size="Size.Large"
+                            Class="flex-grow-1 flex-sm-grow-0"
+                            StartIcon="@Icons.Material.Filled.Scanner"
+                            OnClick="AddDevice"
+                            Disabled="_isLoading">
+                    Add Device
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+    </div>
+    <div class="device-filters @(_areFiltersShown ? "device-filters-open" : string.Empty)">
+        <MudPaper Elevation="4" Class="pa-4 mb-6">
+            <MudGrid AlignItems="Center">
+                <MudItem xs="12" md="4">
+                    <div class="device-search">
+                        <MudTextField @bind-Value="_deviceFilterModel.SearchTerm"
+                                      Immediate="true"
+                                      DebounceInterval="500"
+                                      Label="Search by name or ID"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search"
+                                      OnDebounceIntervalElapsed="FetchDevices"
+                                      Clearable="true" />
+                        <div class="device-filters-toggle">
+                            <MudBadge Dot="true" Overlap="true" Color="Color.Secondary" Visible="HasChangedFilters()">
+                                <MudIconButton Icon="@Icons.Material.Filled.FilterList"
+                                               Variant="Variant.Outlined"
+                                               Color="@(_areFiltersShown ? Color.Primary : Color.Default)"
+                                               aria-label="Filters"
+                                               aria-expanded="@(_areFiltersShown ? "true" : "false")"
+                                               OnClick="() => _areFiltersShown = !_areFiltersShown" />
+                            </MudBadge>
+                        </div>
+                    </div>
+                </MudItem>
+                <MudItem xs="12" md="4" Class="device-filter">
+                    <MudSelect T="DevicePairStatus"
+                               Label="Filter by status"
+                               MultiSelection="true"
+                               @bind-SelectedValues="_deviceFilterModel.SelectedDevicePairingStatues"
+                               @bind-SelectedValues:after="FetchDevices"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               MultiSelectionTextFunc="@(selected => string.Join(", ", selected.Select(s => MiscUtilities.GetDisplayNameAttributeValue(Enum.Parse<DevicePairStatus>(s)))))">
+                        @foreach (var status in Enum.GetValues<DevicePairStatus>())
+                        {
+                            <MudSelectItem T="DevicePairStatus" Value="@status">
+                                @MiscUtilities.GetDisplayNameAttributeValue(status)
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="4" Class="device-filter">
+                    <MudSelect T="DeviceTypeCategories"
+                               Label="Filter by device type"
+                               MultiSelection="true"
+                               @bind-SelectedValues="_deviceFilterModel.SelectedDeviceCategories"
+                               @bind-SelectedValues:after="FetchDevices"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               MultiSelectionTextFunc="@(selected => string.Join(", ", selected.Select(s => MiscUtilities.GetDisplayNameAttributeValue(Enum.Parse<DeviceTypeCategories>(s)))))">
+                        @foreach (var category in Enum.GetValues<DeviceTypeCategories>())
+                        {
+                            <MudSelectItem T="DeviceTypeCategories" Value="@category">
+                                @MiscUtilities.GetDisplayNameAttributeValue(category)
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            </MudGrid>
+            <div class="device-filter d-flex justify-end mt-3">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Secondary"
+                           StartIcon="@Icons.Material.Filled.FilterAltOff"
+                           OnClick="ResetFilters">
+                    Reset Filters
+                </MudButton>
             </div>
-            <MudButton Variant="Variant.Filled"
-                        Color="Color.Primary"
-                        Size="Size.Large"
-                        StartIcon="@Icons.Material.Filled.Scanner"
-                        OnClick="AddDevice"
-                        Disabled="_isLoading">
-                Add Device
-            </MudButton>
-        </MudStack>
-    </MudPaper>
-    <MudPaper Elevation="4" Class="pa-4 mb-6">
-        <MudGrid AlignItems="Center">
-            <MudItem xs="12" md="4">
-                <MudTextField @bind-Value="_deviceFilterModel.SearchTerm"
-                              Immediate="true"
-                              DebounceInterval="500"
-                              Label="Search by name or ID"
-                              Variant="Variant.Outlined"
-                              Margin="Margin.Dense"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Search"
-                              OnDebounceIntervalElapsed="FetchDevices"
-                              Clearable="true" />
-            </MudItem>
-            <MudItem xs="12" md="4">
-                <MudSelect T="DevicePairStatus"
-                           Label="Filter by status"
-                           MultiSelection="true"
-                           @bind-SelectedValues="_deviceFilterModel.SelectedDevicePairingStatues"
-                           @bind-SelectedValues:after="FetchDevices"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense"
-                           MultiSelectionTextFunc="@(selected => string.Join(", ", selected.Select(s => MiscUtilities.GetDisplayNameAttributeValue(Enum.Parse<DevicePairStatus>(s)))))">
-                    @foreach (var status in Enum.GetValues<DevicePairStatus>())
-                    {
-                        <MudSelectItem T="DevicePairStatus" Value="@status">
-                            @MiscUtilities.GetDisplayNameAttributeValue(status)
-                        </MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="12" md="4">
-                <MudSelect T="DeviceTypeCategories"
-                           Label="Filter by device type"
-                           MultiSelection="true"
-                           @bind-SelectedValues="_deviceFilterModel.SelectedDeviceCategories"
-                           @bind-SelectedValues:after="FetchDevices"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense"
-                           MultiSelectionTextFunc="@(selected => string.Join(", ", selected.Select(s => MiscUtilities.GetDisplayNameAttributeValue(Enum.Parse<DeviceTypeCategories>(s)))))">
-                    @foreach (var category in Enum.GetValues<DeviceTypeCategories>())
-                    {
-                        <MudSelectItem T="DeviceTypeCategories" Value="@category">
-                            @MiscUtilities.GetDisplayNameAttributeValue(category)
-                        </MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-        </MudGrid>
-        <div class="d-flex justify-end mt-3">
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Secondary"
-                       StartIcon="@Icons.Material.Filled.FilterAltOff"
-                       OnClick="ResetFilters">
-                Reset Filters
-            </MudButton>
-        </div>
-    </MudPaper>
+        </MudPaper>
+    </div>
 
     @{
         var currentDevicesCount = _deviceDisplayModels.Cameras.Values.Count + _deviceDisplayModels.SmokeAlarms.Values.Count + _deviceDisplayModels.WaterLeakDetectors.Values.Count + _deviceDisplayModels.EnvironmentSensors.Values.Count + _deviceDisplayModels.VentFans.Values.Count;
@@ -126,126 +156,20 @@
                         <div class="device-cards-grid">
                             @foreach (var camera in cameraWithType.Value)
                             {
-                                <MudCard Elevation="6" Class="camera-config-card">
-                                    <MudCardHeader>
-                                        <CardHeaderContent>
-                                            <div class="d-flex align-center justify-space-between">
-                                                <div class="device-card-title">
-                                                    <MudText Typo="Typo.h6">
-                                                        <MudIcon Icon="@Icons.Material.Filled.Videocam" Size="Size.Small" Class="mr-2" />
-                                                        @(camera.Name ?? "Unnamed Camera")
-                                                    </MudText>
-                                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="config-truncate">
-                                                        ID: @camera.Id
-                                                    </MudText>
-                                                </div>
-                                                <MudChip T="string" Color="@GetStatusColor(camera.PairStatus)"
-                                                         Class="flex-shrink-0"
-                                                         Size="Size.Small"
-                                                         Icon="@GetStatusIcon(camera.PairStatus)">
-                                                    @MiscUtilities.GetDisplayNameAttributeValue(camera.PairStatus)
-                                                </MudChip>
-                                            </div>
-                                        </CardHeaderContent>
-                                    </MudCardHeader>
-                                    <MudCardContent>
-                                        <MudStack Spacing="2">
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.NetworkWifi" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>IP:</strong> @(string.IsNullOrWhiteSpace(camera.Ipv4Address) ? "Unknown" : camera.Ipv4Address)
-                                                </MudText>
-                                            </div>
-                                            @if (camera.SensorResolution.HasValue)
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.AspectRatio" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Resolution:</strong> @MiscUtilities.GetDisplayNameAttributeValue(camera.SensorResolution.Value)
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            @if (!string.IsNullOrWhiteSpace(camera.FirmwareVersion))
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Firmware:</strong> @camera.FirmwareVersion
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Added:</strong> @_userTimeZoneService.ToLocal(camera.CreatedAt).ToString("MMM dd, yyyy")
-                                                </MudText>
-                                            </div>
-                                            @if (camera.UpdatedAt.HasValue)
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Update" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Updated:</strong> @_userTimeZoneService.ToLocal(camera.UpdatedAt.Value).ToString("MMM dd, yyyy HH:mm")
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            @if (!string.IsNullOrWhiteSpace(camera.Fingerprint))
-                                            {
-                                                <MudTooltip Text="@camera.Fingerprint">
-                                                    <div class="d-flex align-center">
-                                                        <MudIcon Icon="@Icons.Material.Filled.Fingerprint" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                        <MudText Typo="Typo.body2">
-                                                            <strong>Fingerprint:</strong> @(camera.Fingerprint)
-                                                        </MudText>
-                                                    </div>
-                                                </MudTooltip>
-                                            }
-                                        </MudStack>
-                                    </MudCardContent>
-
-                                    <MudCardActions Class="d-flex justify-space-between">
-                                        @if (camera.PairStatus != DevicePairStatus.Removed)
-                                        {
-                                            @if (camera.PairStatus == DevicePairStatus.PairingPending)
-                                            {
-                                                <MudButton StartIcon="@Icons.Material.Filled.PlayArrow"
-                                                           Color="Color.Primary"
-                                                           Size="Size.Small"
-                                                           Variant="Variant.Filled"
-                                                           OnClick="() => ResumeSetup(camera)">
-                                                    Resume Setup
-                                                </MudButton>
-                                            }
-                                            else
-                                            {
-                                                <MudButton StartIcon="@Icons.Material.Filled.Edit"
-                                                           Color="Color.Secondary"
-                                                           Size="Size.Small"
-                                                           Variant="Variant.Text"
-                                                           OnClick="() => ConfigureDevice(camera.Id)">
-                                                    Configure
-                                                </MudButton>
-                                            }
-                                            <MudButton StartIcon="@Icons.Material.Filled.Delete"
-                                                       Color="Color.Error"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => ShowForgetDialog(camera)">
-                                                Forget
-                                            </MudButton>
-                                        }
-                                        else
-                                        {
-                                            <MudButton StartIcon="@Icons.Material.Filled.Restore"
-                                                       Color="Color.Primary"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => RestoreCamera(camera.Id)">
-                                                Restore
-                                            </MudButton>
-                                        }
-                                    </MudCardActions>
-                                </MudCard>
+                                <DeviceCardComponent @key="camera.Id"
+                                                     Device="camera"
+                                                     Icon="@Icons.Material.Filled.Videocam"
+                                                     UnnamedText="Unnamed Camera"
+                                                     Summary="@GetCameraSummary(camera)"
+                                                     OnSetupResumed="() => ResumeSetup(camera)"
+                                                     OnConfigured="() => ConfigureDevice(camera.Id)"
+                                                     OnForgotten="() => ShowForgetDialog(camera)"
+                                                     OnRestored="() => RestoreCamera(camera.Id)">
+                                    @if (camera.SensorResolution.HasValue)
+                                    {
+                                        <DeviceCardDetailComponent Icon="@Icons.Material.Filled.AspectRatio" Label="Resolution">@MiscUtilities.GetDisplayNameAttributeValue(camera.SensorResolution.Value)</DeviceCardDetailComponent>
+                                    }
+                                </DeviceCardComponent>
                             }
                         </div>
                     </MudItem>
@@ -262,132 +186,21 @@
                         <div class="device-cards-grid">
                             @foreach (var device in deviceWithType.Value)
                             {
-                                <MudCard Elevation="6" Class="camera-config-card">
-                                    <MudCardHeader>
-                                        <CardHeaderContent>
-                                            <div class="d-flex align-center justify-space-between">
-                                                <div class="device-card-title">
-                                                    <MudText Typo="Typo.h6">
-                                                        <MudIcon Icon="@Icons.Material.Filled.Videocam" Size="Size.Small" Class="mr-2" />
-                                                        @(device.Name ?? "Unnamed Device")
-                                                    </MudText>
-                                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="config-truncate">
-                                                        ID: @device.Id
-                                                    </MudText>
-                                                </div>
-                                                <MudChip T="string" Color="@GetStatusColor(device.PairStatus)"
-                                                         Class="flex-shrink-0"
-                                                         Size="Size.Small"
-                                                         Icon="@GetStatusIcon(device.PairStatus)">
-                                                    @MiscUtilities.GetDisplayNameAttributeValue(device.PairStatus)
-                                                </MudChip>
-                                            </div>
-                                        </CardHeaderContent>
-                                    </MudCardHeader>
-                                    <MudCardContent>
-                                        <MudStack Spacing="2">
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.NetworkWifi" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>IP:</strong> @(string.IsNullOrWhiteSpace(device.Ipv4Address) ? "Unknown" : device.Ipv4Address)
-                                                </MudText>
-                                            </div>
-                                            @if (device.UpdatedAt.HasValue)
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Last communication from device:</strong> <ElapsedTime StartTimeUTC="device.LatestCommunicationTime" />
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.BatteryFull" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Battery latest state of charge:</strong> @device.BatterySOCPercent %
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.BatteryUnknown" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Battery latest voltage:</strong> @device.BatteryVoltage V
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Total boot counts:</strong> @device.BootCount
-                                                </MudText>
-                                            </div>
-                                            @if (!string.IsNullOrWhiteSpace(device.FirmwareVersion))
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Firmware:</strong> @device.FirmwareVersion
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Added:</strong> @_userTimeZoneService.ToLocal(device.CreatedAt).ToString("MMM dd, yyyy")
-                                                </MudText>
-                                            </div>
-                                            @if (device.UpdatedAt.HasValue)
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Update" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Updated:</strong> @_userTimeZoneService.ToLocal(device.UpdatedAt.Value).ToString("MMM dd, yyyy HH:mm")
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            @if (!string.IsNullOrWhiteSpace(device.Fingerprint))
-                                            {
-                                                <MudTooltip Text="@device.Fingerprint">
-                                                    <div class="d-flex align-center">
-                                                        <MudIcon Icon="@Icons.Material.Filled.Fingerprint" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                        <MudText Typo="Typo.body2">
-                                                            <strong>Fingerprint:</strong> @(device.Fingerprint)
-                                                        </MudText>
-                                                    </div>
-                                                </MudTooltip>
-                                            }
-                                        </MudStack>
-                                    </MudCardContent>
-
-                                    <MudCardActions Class="d-flex justify-space-between">
-                                        @if (device.PairStatus != DevicePairStatus.Removed)
-                                        {
-
-                                            <MudButton StartIcon="@Icons.Material.Filled.Edit"
-                                                        Color="Color.Secondary"
-                                                        Size="Size.Small"
-                                                        Variant="Variant.Text"
-                                                        OnClick="() => ConfigureDevice(device.Id)">
-                                                Configure
-                                            </MudButton>
-                                            <MudButton StartIcon="@Icons.Material.Filled.Delete"
-                                                       Color="Color.Error"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => ShowForgetDialog(device)">
-                                                Forget
-                                            </MudButton>
-                                        }
-                                        else
-                                        {
-                                            <MudButton StartIcon="@Icons.Material.Filled.Restore"
-                                                       Color="Color.Primary"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => RestoreCamera(device.Id)">
-                                                Restore
-                                            </MudButton>
-                                        }
-                                    </MudCardActions>
-                                </MudCard>
+                                <DeviceCardComponent @key="device.Id"
+                                                     Device="device"
+                                                     Icon="@Icons.Material.Filled.Videocam"
+                                                     Summary="@GetSmokeAlarmSummary(device)"
+                                                     OnConfigured="() => ConfigureDevice(device.Id)"
+                                                     OnForgotten="() => ShowForgetDialog(device)"
+                                                     OnRestored="() => RestoreCamera(device.Id)">
+                                    @if (device.UpdatedAt.HasValue)
+                                    {
+                                        <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Replay" Label="Last communication from device"><ElapsedTime StartTimeUTC="device.LatestCommunicationTime" /></DeviceCardDetailComponent>
+                                    }
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.BatteryFull" Label="Battery latest state of charge">@device.BatterySOCPercent %</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.BatteryUnknown" Label="Battery latest voltage">@device.BatteryVoltage V</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Replay" Label="Total boot counts">@device.BootCount</DeviceCardDetailComponent>
+                                </DeviceCardComponent>
                             }
                         </div>
                     </MudItem>
@@ -404,150 +217,25 @@
                         <div class="device-cards-grid">
                             @foreach (var device in deviceWithType.Value)
                             {
-                                <MudCard Elevation="6" Class="camera-config-card">
-                                    <MudCardHeader>
-                                        <CardHeaderContent>
-                                            <div class="d-flex align-center justify-space-between">
-                                                <div class="device-card-title">
-                                                    <MudText Typo="Typo.h6">
-                                                        <MudIcon Icon="@Icons.Material.Filled.WaterDrop" Size="Size.Small" Class="mr-2" />
-                                                        @(device.Name ?? "Unnamed Device")
-                                                    </MudText>
-                                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="config-truncate">
-                                                        ID: @device.Id
-                                                    </MudText>
-                                                </div>
-                                                <MudChip T="string" Color="@GetStatusColor(device.PairStatus)"
-                                                         Class="flex-shrink-0"
-                                                         Size="Size.Small"
-                                                         Icon="@GetStatusIcon(device.PairStatus)">
-                                                    @MiscUtilities.GetDisplayNameAttributeValue(device.PairStatus)
-                                                </MudChip>
-                                            </div>
-                                        </CardHeaderContent>
-                                    </MudCardHeader>
-                                    <MudCardContent>
-                                        <MudStack Spacing="2">
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.NetworkWifi" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>IP:</strong> @(string.IsNullOrWhiteSpace(device.Ipv4Address) ? "Unknown" : device.Ipv4Address)
-                                                </MudText>
-                                            </div>
-                                            @if (device.UpdatedAt.HasValue)
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Last communication from device:</strong> <ElapsedTime StartTimeUTC="device.LatestCommunicationTime" />
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.WaterDrop" Size="Size.Small" Class="mr-2" Color="@(device.IsLeakActive ? Color.Error : Color.Secondary)" />
-                                                <MudText Typo="Typo.body2" Color="@(device.IsLeakActive ? Color.Error : Color.Inherit)">
-                                                    <strong>Water leak:</strong> @(device.IsLeakActive ? "Detected" : "Not detected")
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Cable" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Rope resistance:</strong> @(device.RopeResistanceKiloohms is int kiloohms ? $"{kiloohms} kΩ" : "Open")
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Sensors" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Rope sense voltage:</strong> @device.RopeSenseMillivolts mV
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.BatteryFull" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Battery latest state of charge:</strong> @device.BatteryStateOfChargePercent %
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.BatteryUnknown" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Battery latest voltage:</strong> @device.BatteryVoltage V
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Total boot counts:</strong> @device.BootCount
-                                                </MudText>
-                                            </div>
-                                            @if (!string.IsNullOrWhiteSpace(device.FirmwareVersion))
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Firmware:</strong> @device.FirmwareVersion
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Added:</strong> @_userTimeZoneService.ToLocal(device.CreatedAt).ToString("MMM dd, yyyy")
-                                                </MudText>
-                                            </div>
-                                            @if (device.UpdatedAt.HasValue)
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Update" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Updated:</strong> @_userTimeZoneService.ToLocal(device.UpdatedAt.Value).ToString("MMM dd, yyyy HH:mm")
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            @if (!string.IsNullOrWhiteSpace(device.Fingerprint))
-                                            {
-                                                <MudTooltip Text="@device.Fingerprint">
-                                                    <div class="d-flex align-center">
-                                                        <MudIcon Icon="@Icons.Material.Filled.Fingerprint" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                        <MudText Typo="Typo.body2">
-                                                            <strong>Fingerprint:</strong> @(device.Fingerprint)
-                                                        </MudText>
-                                                    </div>
-                                                </MudTooltip>
-                                            }
-                                        </MudStack>
-                                    </MudCardContent>
-
-                                    <MudCardActions Class="d-flex justify-space-between">
-                                        @if (device.PairStatus != DevicePairStatus.Removed)
-                                        {
-
-                                            <MudButton StartIcon="@Icons.Material.Filled.Edit"
-                                                        Color="Color.Secondary"
-                                                        Size="Size.Small"
-                                                        Variant="Variant.Text"
-                                                        OnClick="() => ConfigureDevice(device.Id)">
-                                                Configure
-                                            </MudButton>
-                                            <MudButton StartIcon="@Icons.Material.Filled.Delete"
-                                                       Color="Color.Error"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => ShowForgetDialog(device)">
-                                                Forget
-                                            </MudButton>
-                                        }
-                                        else
-                                        {
-                                            <MudButton StartIcon="@Icons.Material.Filled.Restore"
-                                                       Color="Color.Primary"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => RestoreCamera(device.Id)">
-                                                Restore
-                                            </MudButton>
-                                        }
-                                    </MudCardActions>
-                                </MudCard>
+                                <DeviceCardComponent @key="device.Id"
+                                                     Device="device"
+                                                     Icon="@Icons.Material.Filled.WaterDrop"
+                                                     Summary="@GetWaterLeakSummary(device)"
+                                                     IsAlert="device.IsLeakActive"
+                                                     OnConfigured="() => ConfigureDevice(device.Id)"
+                                                     OnForgotten="() => ShowForgetDialog(device)"
+                                                     OnRestored="() => RestoreCamera(device.Id)">
+                                    @if (device.UpdatedAt.HasValue)
+                                    {
+                                        <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Replay" Label="Last communication from device"><ElapsedTime StartTimeUTC="device.LatestCommunicationTime" /></DeviceCardDetailComponent>
+                                    }
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.WaterDrop" Label="Water leak" IsAlert="device.IsLeakActive">@(device.IsLeakActive ? "Detected" : "Not detected")</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Cable" Label="Rope resistance">@(device.RopeResistanceKiloohms is int kiloohms ? $"{kiloohms} kΩ" : "Open")</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Sensors" Label="Rope sense voltage">@device.RopeSenseMillivolts mV</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.BatteryFull" Label="Battery latest state of charge">@device.BatteryStateOfChargePercent %</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.BatteryUnknown" Label="Battery latest voltage">@device.BatteryVoltage V</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Replay" Label="Total boot counts">@device.BootCount</DeviceCardDetailComponent>
+                                </DeviceCardComponent>
                             }
                         </div>
                     </MudItem>
@@ -564,144 +252,24 @@
                         <div class="device-cards-grid">
                             @foreach (var device in deviceWithType.Value)
                             {
-                                <MudCard Elevation="6" Class="camera-config-card">
-                                    <MudCardHeader>
-                                        <CardHeaderContent>
-                                            <div class="d-flex align-center justify-space-between">
-                                                <div class="device-card-title">
-                                                    <MudText Typo="Typo.h6">
-                                                        <MudIcon Icon="@Icons.Material.Filled.Air" Size="Size.Small" Class="mr-2" />
-                                                        @(device.Name ?? "Unnamed Device")
-                                                    </MudText>
-                                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="config-truncate">
-                                                        ID: @device.Id
-                                                    </MudText>
-                                                </div>
-                                                <MudChip T="string" Color="@GetStatusColor(device.PairStatus)"
-                                                         Class="flex-shrink-0"
-                                                         Size="Size.Small"
-                                                         Icon="@GetStatusIcon(device.PairStatus)">
-                                                    @MiscUtilities.GetDisplayNameAttributeValue(device.PairStatus)
-                                                </MudChip>
-                                            </div>
-                                        </CardHeaderContent>
-                                    </MudCardHeader>
-                                    <MudCardContent>
-                                        <MudStack Spacing="2">
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.NetworkWifi" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>IP:</strong> @(string.IsNullOrWhiteSpace(device.Ipv4Address) ? "Unknown" : device.Ipv4Address)
-                                                </MudText>
-                                            </div>
-                                            @if (device.LatestCommunicationTime.HasValue)
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Last communication from device:</strong> @MiscUtilities.TimeElapsedUntilNowInWords(device.LatestCommunicationTime.Value)
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Thermostat" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Temperature:</strong> @(device.TemperatureCelsius?.ToString("0.0") ?? "-") °C
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.WaterDrop" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Humidity:</strong> @(device.HumidityPercent?.ToString("0") ?? "-") %
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Co2" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Carbon dioxide:</strong> @(device.CarbonDioxidePartsPerMillion?.ToString("0") ?? "-") ppm
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Grain" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Fine particles (PM2.5):</strong> @(device.ParticleMassPm2p5?.ToString("0.0") ?? "-") µg/m³
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" Size="Size.Small" Class="mr-2" Color="@(device.ActiveAlerts == EnvironmentAlerts.None ? Color.Secondary : Color.Error)" />
-                                                <MudText Typo="Typo.body2" Color="@(device.ActiveAlerts == EnvironmentAlerts.None ? Color.Inherit : Color.Error)">
-                                                    <strong>Environmental alerts:</strong> @(device.ActiveAlerts == EnvironmentAlerts.None ? "None" : "Active")
-                                                </MudText>
-                                            </div>
-                                            @if (!string.IsNullOrWhiteSpace(device.FirmwareVersion))
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Firmware:</strong> @device.FirmwareVersion
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Added:</strong> @_userTimeZoneService.ToLocal(device.CreatedAt).ToString("MMM dd, yyyy")
-                                                </MudText>
-                                            </div>
-                                            @if (device.UpdatedAt.HasValue)
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Update" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Updated:</strong> @_userTimeZoneService.ToLocal(device.UpdatedAt.Value).ToString("MMM dd, yyyy HH:mm")
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            @if (!string.IsNullOrWhiteSpace(device.Fingerprint))
-                                            {
-                                                <MudTooltip Text="@device.Fingerprint">
-                                                    <div class="d-flex align-center">
-                                                        <MudIcon Icon="@Icons.Material.Filled.Fingerprint" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                        <MudText Typo="Typo.body2">
-                                                            <strong>Fingerprint:</strong> @(device.Fingerprint)
-                                                        </MudText>
-                                                    </div>
-                                                </MudTooltip>
-                                            }
-                                        </MudStack>
-                                    </MudCardContent>
-
-                                    <MudCardActions Class="d-flex justify-space-between">
-                                        @if (device.PairStatus != DevicePairStatus.Removed)
-                                        {
-
-                                            <MudButton StartIcon="@Icons.Material.Filled.Edit"
-                                                        Color="Color.Secondary"
-                                                        Size="Size.Small"
-                                                        Variant="Variant.Text"
-                                                        OnClick="() => ConfigureDevice(device.Id)">
-                                                Configure
-                                            </MudButton>
-                                            <MudButton StartIcon="@Icons.Material.Filled.Delete"
-                                                       Color="Color.Error"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => ShowForgetDialog(device)">
-                                                Forget
-                                            </MudButton>
-                                        }
-                                        else
-                                        {
-                                            <MudButton StartIcon="@Icons.Material.Filled.Restore"
-                                                       Color="Color.Primary"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => RestoreCamera(device.Id)">
-                                                Restore
-                                            </MudButton>
-                                        }
-                                    </MudCardActions>
-                                </MudCard>
+                                <DeviceCardComponent @key="device.Id"
+                                                     Device="device"
+                                                     Icon="@Icons.Material.Filled.Air"
+                                                     Summary="@GetEnvironmentSensorSummary(device)"
+                                                     IsAlert="device.ActiveAlerts != EnvironmentAlerts.None"
+                                                     OnConfigured="() => ConfigureDevice(device.Id)"
+                                                     OnForgotten="() => ShowForgetDialog(device)"
+                                                     OnRestored="() => RestoreCamera(device.Id)">
+                                    @if (device.LatestCommunicationTime.HasValue)
+                                    {
+                                        <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Replay" Label="Last communication from device">@MiscUtilities.TimeElapsedUntilNowInWords(device.LatestCommunicationTime.Value)</DeviceCardDetailComponent>
+                                    }
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Thermostat" Label="Temperature">@(device.TemperatureCelsius?.ToString("0.0") ?? "-") °C</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.WaterDrop" Label="Humidity">@(device.HumidityPercent?.ToString("0") ?? "-") %</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Co2" Label="Carbon dioxide">@(device.CarbonDioxidePartsPerMillion?.ToString("0") ?? "-") ppm</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Grain" Label="Fine particles (PM2.5)">@(device.ParticleMassPm2p5?.ToString("0.0") ?? "-") µg/m³</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.NotificationsActive" Label="Environmental alerts" IsAlert="device.ActiveAlerts != EnvironmentAlerts.None">@(device.ActiveAlerts == EnvironmentAlerts.None ? "None" : "Active")</DeviceCardDetailComponent>
+                                </DeviceCardComponent>
                             }
                         </div>
                     </MudItem>
@@ -717,131 +285,22 @@
                         <div class="device-cards-grid">
                             @foreach (var device in deviceWithType.Value)
                             {
-                                <MudCard Elevation="6" Class="camera-config-card">
-                                    <MudCardHeader>
-                                        <CardHeaderContent>
-                                            <div class="d-flex align-center justify-space-between">
-                                                <div class="device-card-title">
-                                                    <MudText Typo="Typo.h6">
-                                                        <MudIcon Icon="@Icons.Material.Filled.HeatPump" Size="Size.Small" Class="mr-2" />
-                                                        @(device.Name ?? "Unnamed Device")
-                                                    </MudText>
-                                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="config-truncate">
-                                                        ID: @device.Id
-                                                    </MudText>
-                                                </div>
-                                                <MudChip T="string" Color="@GetStatusColor(device.PairStatus)"
-                                                         Class="flex-shrink-0"
-                                                         Size="Size.Small"
-                                                         Icon="@GetStatusIcon(device.PairStatus)">
-                                                    @MiscUtilities.GetDisplayNameAttributeValue(device.PairStatus)
-                                                </MudChip>
-                                            </div>
-                                        </CardHeaderContent>
-                                    </MudCardHeader>
-                                    <MudCardContent>
-                                        <MudStack Spacing="2">
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.NetworkWifi" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>IP:</strong> @(string.IsNullOrWhiteSpace(device.Ipv4Address) ? "Unknown" : device.Ipv4Address)
-                                                </MudText>
-                                            </div>
-                                            @if (device.LatestCommunicationTime.HasValue)
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Replay" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Last communication from device:</strong> @MiscUtilities.TimeElapsedUntilNowInWords(device.LatestCommunicationTime.Value)
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.MeetingRoom" Size="Size.Small" Class="mr-2" Color="@(device.IsDoorPositionAbnormal ? Color.Error : Color.Secondary)" />
-                                                <MudText Typo="Typo.body2" Color="@(device.IsDoorPositionAbnormal ? Color.Error : Color.Inherit)">
-                                                    <strong>Door:</strong> @(device.DoorState == null ? "-" : device.IsDoorPositionAbnormal ? "Position abnormal" : MiscUtilities.GetDisplayNameAttributeValue(device.DoorState))
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Air" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Fan:</strong> @(device.IsFanRunning == null ? "-" : device.IsFanRunning.Value ? $"On, {device.FanRevolutionsPerMinute} rpm" : "Off")
-                                                </MudText>
-                                            </div>
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Thermostat" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Temperature:</strong> @(device.TemperatureCelsius?.ToString("0.0") ?? "-") °C
-                                                </MudText>
-                                            </div>
-                                            @if (!string.IsNullOrWhiteSpace(device.FirmwareVersion))
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Memory" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Firmware:</strong> @device.FirmwareVersion
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            <div class="d-flex align-center">
-                                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                <MudText Typo="Typo.body2">
-                                                    <strong>Added:</strong> @_userTimeZoneService.ToLocal(device.CreatedAt).ToString("MMM dd, yyyy")
-                                                </MudText>
-                                            </div>
-                                            @if (device.UpdatedAt.HasValue)
-                                            {
-                                                <div class="d-flex align-center">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Update" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                    <MudText Typo="Typo.body2">
-                                                        <strong>Updated:</strong> @_userTimeZoneService.ToLocal(device.UpdatedAt.Value).ToString("MMM dd, yyyy HH:mm")
-                                                    </MudText>
-                                                </div>
-                                            }
-                                            @if (!string.IsNullOrWhiteSpace(device.Fingerprint))
-                                            {
-                                                <MudTooltip Text="@device.Fingerprint">
-                                                    <div class="d-flex align-center">
-                                                        <MudIcon Icon="@Icons.Material.Filled.Fingerprint" Size="Size.Small" Class="mr-2" Color="Color.Secondary" />
-                                                        <MudText Typo="Typo.body2">
-                                                            <strong>Fingerprint:</strong> @(device.Fingerprint)
-                                                        </MudText>
-                                                    </div>
-                                                </MudTooltip>
-                                            }
-                                        </MudStack>
-                                    </MudCardContent>
-
-                                    <MudCardActions Class="d-flex justify-space-between">
-                                        @if (device.PairStatus != DevicePairStatus.Removed)
-                                        {
-                                            <MudButton StartIcon="@Icons.Material.Filled.Edit"
-                                                       Color="Color.Secondary"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => ConfigureDevice(device.Id)">
-                                                Configure
-                                            </MudButton>
-                                            <MudButton StartIcon="@Icons.Material.Filled.Delete"
-                                                       Color="Color.Error"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => ShowForgetDialog(device)">
-                                                Forget
-                                            </MudButton>
-                                        }
-                                        else
-                                        {
-                                            <MudButton StartIcon="@Icons.Material.Filled.Restore"
-                                                       Color="Color.Primary"
-                                                       Size="Size.Small"
-                                                       Variant="Variant.Text"
-                                                       OnClick="() => RestoreCamera(device.Id)">
-                                                Restore
-                                            </MudButton>
-                                        }
-                                    </MudCardActions>
-                                </MudCard>
+                                <DeviceCardComponent @key="device.Id"
+                                                     Device="device"
+                                                     Icon="@Icons.Material.Filled.HeatPump"
+                                                     Summary="@GetVentFanSummary(device)"
+                                                     IsAlert="device.IsDoorPositionAbnormal"
+                                                     OnConfigured="() => ConfigureDevice(device.Id)"
+                                                     OnForgotten="() => ShowForgetDialog(device)"
+                                                     OnRestored="() => RestoreCamera(device.Id)">
+                                    @if (device.LatestCommunicationTime.HasValue)
+                                    {
+                                        <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Replay" Label="Last communication from device">@MiscUtilities.TimeElapsedUntilNowInWords(device.LatestCommunicationTime.Value)</DeviceCardDetailComponent>
+                                    }
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.MeetingRoom" Label="Door" IsAlert="device.IsDoorPositionAbnormal">@(device.DoorState == null ? "-" : device.IsDoorPositionAbnormal ? "Position abnormal" : MiscUtilities.GetDisplayNameAttributeValue(device.DoorState))</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Air" Label="Fan">@(device.IsFanRunning == null ? "-" : device.IsFanRunning.Value ? $"On, {device.FanRevolutionsPerMinute} rpm" : "Off")</DeviceCardDetailComponent>
+                                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Thermostat" Label="Temperature">@(device.TemperatureCelsius?.ToString("0.0") ?? "-") °C</DeviceCardDetailComponent>
+                                </DeviceCardComponent>
                             }
                         </div>
                     </MudItem>
@@ -867,6 +326,7 @@
     private const float RowHeightPx = 336f;
 
     private DeviceFilterModel _deviceFilterModel = new();
+    private bool _areFiltersShown;
 
     protected override async Task OnInitializedAsync()
     {
@@ -886,9 +346,65 @@
         _deviceDisplayModels = await _deviceService.GetAllDevicesByTypeAsync(_deviceFilterModel);
     }
 
-    private void ResetFilters()
+    private async Task ResetFilters()
     {
-        _deviceDisplayModels = new();
+        _deviceFilterModel = new();
+
+        await FetchDevices();
+    }
+
+    private bool HasChangedFilters()
+    {
+        return _deviceFilterModel.SelectedDeviceCategories.Any()
+            || !new DeviceFilterModel().SelectedDevicePairingStatues.ToHashSet().SetEquals(_deviceFilterModel.SelectedDevicePairingStatues);
+    }
+
+    private string GetCameraSummary(CameraDisplayModel camera)
+    {
+        return JoinSummary(
+            string.IsNullOrWhiteSpace(camera.Ipv4Address) ? "Unknown IP" : camera.Ipv4Address,
+            camera.SensorResolution.HasValue ? MiscUtilities.GetDisplayNameAttributeValue(camera.SensorResolution.Value) : null);
+    }
+
+    private string GetSmokeAlarmSummary(SmokeAlarmDisplayModel smokeAlarm)
+    {
+        return JoinSummary(
+            $"Battery {smokeAlarm.BatterySOCPercent:0.#} %",
+            smokeAlarm.UpdatedAt.HasValue ? MiscUtilities.TimeElapsedUntilNowInWords(smokeAlarm.LatestCommunicationTime) : null);
+    }
+
+    private string GetWaterLeakSummary(WaterLeakDisplayModel detector)
+    {
+        return JoinSummary(
+            detector.IsLeakActive ? "Leak detected" : "No leak",
+            $"Battery {detector.BatteryStateOfChargePercent:0.#} %");
+    }
+
+    private string GetEnvironmentSensorSummary(EnvironmentSensorDisplayModel sensor)
+    {
+        return JoinSummary(
+            sensor.TemperatureCelsius.HasValue ? $"{sensor.TemperatureCelsius:0.0} °C" : null,
+            sensor.HumidityPercent.HasValue ? $"{sensor.HumidityPercent:0} %" : null,
+            sensor.CarbonDioxidePartsPerMillion.HasValue ? $"{sensor.CarbonDioxidePartsPerMillion:0} ppm" : null);
+    }
+
+    private string GetVentFanSummary(VentFanDisplayModel fan)
+    {
+        var door = fan.IsDoorPositionAbnormal
+            ? "Door position abnormal"
+            : fan.DoorState.HasValue ? $"Door {MiscUtilities.GetDisplayNameAttributeValue(fan.DoorState).ToLowerInvariant()}" : null;
+
+        return JoinSummary(
+            fan.TemperatureCelsius.HasValue ? $"{fan.TemperatureCelsius:0.0} °C" : null,
+            door,
+            fan.IsFanRunning.HasValue ? $"Fan {(fan.IsFanRunning.Value ? "on" : "off")}" : null);
+    }
+
+    private string JoinSummary(params string?[] parts)
+    {
+        var knownParts = parts.Where(part => part != null).ToArray();
+
+        return knownParts.Length == 0 ? "No data yet" : string.Join(" · ", knownParts);
     }
 
     private List<List<CameraDisplayModel>> ChunkIntoRows(List<CameraDisplayModel> cameras)
@@ -1006,28 +522,6 @@
 
         await FetchDevices();
 		StateHasChanged();
-	}
-
-	private Color GetStatusColor(DevicePairStatus status)
-	{
-		return status switch
-		{
-			DevicePairStatus.Paired => Color.Success,
-            DevicePairStatus.PairingPending => Color.Warning,
-            DevicePairStatus.Removed => Color.Error,
-			_ => Color.Default
-		};
-	}
-
-	private string GetStatusIcon(DevicePairStatus status)
-	{
-		return status switch
-		{
-			DevicePairStatus.Paired => Icons.Material.Filled.CheckCircle,
-            DevicePairStatus.PairingPending => Icons.Material.Filled.Sync,
-            DevicePairStatus.Removed => Icons.Material.Filled.Block,
-			_ => Icons.Material.Filled.Help
-		};
 	}
 
     private async Task<string> GetUserNameAsync()

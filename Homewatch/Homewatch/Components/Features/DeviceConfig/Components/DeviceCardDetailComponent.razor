@@ -1,0 +1,20 @@
+<div class="device-card-detail">
+    <MudIcon Icon="@Icon" Size="Size.Small" Class="device-card-detail-icon" Color="@(IsAlert ? Color.Error : Color.Secondary)" />
+    <MudText Typo="Typo.body2" Class="device-card-detail-text" Color="@(IsAlert ? Color.Error : Color.Inherit)">
+        <strong>@Label:</strong> <span class="device-card-detail-value">@ChildContent</span>
+    </MudText>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Icon { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsAlert { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

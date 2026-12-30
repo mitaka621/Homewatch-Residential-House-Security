@@ -1,3 +1,8 @@
+.camera-feeds-header {
+    display: flex;
+    gap: 8px;
+}
+
 .camera-board {
     display: grid;
     grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
@@ -82,4 +87,105 @@
 
 .camera-board ::deep .camera-tile-dragging {
     opacity: 0.5;
+}
+
+@media not ((hover: hover) and (pointer: fine)) {
+    .camera-board ::deep .mud-drop-item {
+        touch-action: auto !important;
+    }
+
+    .camera-board ::deep .camera-drag-handle {
+        cursor: default;
+    }
+
+    .camera-board ::deep .camera-drag-indicator {
+        display: none;
+    }
+}
+
+@media (max-width: 1024px) {
+    .camera-board {
+        --cols: var(--cols-tablet) !important;
+        grid-auto-rows: auto;
+    }
+
+    .camera-board ::deep .board-cell {
+        height: auto;
+    }
+
+    .camera-board ::deep .board-cell:not(:has(.mud-drop-item)) {
+        display: none;
+    }
+
+    .camera-board ::deep .board-cell:has(.board-item-tall) {
+        grid-row: span 2;
+    }
+
+    .camera-board ::deep .mud-drop-item {
+        height: 100%;
+    }
+
+    .camera-board ::deep .camera-card-content {
+        aspect-ratio: 4 / 3;
+    }
+
+    .camera-board ::deep .camera-card-tall .camera-card-content {
+        aspect-ratio: 9 / 16;
+    }
+
+    .camera-board ::deep .camera-drag-handle {
+        flex-wrap: wrap;
+        gap: 4px 8px;
+    }
+
+    .camera-board ::deep .camera-info-container {
+        flex: 1 1 110px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .camera-board ::deep .camera-drag-handle .mud-chip {
+        margin-inline: 0;
+    }
+
+    .camera-board ::deep .mud-card-actions {
+        flex-wrap: wrap;
+    }
+
+    .camera-board ::deep .mud-card-actions > .d-flex {
+        flex: 1 1 calc(100% - 52px);
+    }
+
+    .camera-board ::deep .mud-card-actions .mud-icon-button {
+        margin-left: auto;
+        padding: 8px;
+    }
+}
+
+@media (max-width: 767px), (max-height: 500px) {
+    .dashboard-section {
+        display: none;
+    }
+
+    .camera-feeds-header {
+        padding-top: 0 !important;
+    }
+}
+
+@media (max-width: 767px) {
+    .camera-feeds-header {
+        justify-content: space-between;
+    }
+
+    .camera-feeds-header ::deep .mud-typography {
+        font-size: min(2rem, 8vw);
+    }
+
+    .camera-board {
+        --cols: 1 !important;
+    }
+
+    .camera-board ::deep .board-cell:has(.board-item-tall) {
+        grid-row: auto;
+    }
 }

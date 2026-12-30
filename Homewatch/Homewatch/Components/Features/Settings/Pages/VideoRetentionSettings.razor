@@ -28,7 +28,7 @@
 </MudStack>
 
 <MudStack Row="true" Wrap="Wrap.Wrap">
-        <MudCard Elevation="4" Style="width:800px;">
+        <MudCard Elevation="4" Style="width:800px; max-width:100%;">
             <MudCardHeader>
                 <CardHeaderContent>
                     <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
@@ -78,8 +78,8 @@
                                            LabelPlacement="Placement.Left"
                                            Disabled="target.IsVerifying" />
                             </div>
-                            <MudStack Row Spacing="4" AlignItems="AlignItems.Center">
-                                <MudStack Spacing="2" Style="flex:1;">
+                            <div class="remote-storage-target">
+                                <div class="remote-storage-fields">
                                     <MudTextField T="string"
                                                   @bind-Value="target.SharePath"
                                                   Label="Share path"
@@ -101,8 +101,8 @@
                                             <MudSelectItem Value="@period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
                                         }
                                     </MudSelect>
-                                </MudStack>
-                                <MudStack Spacing="2" Style="width:180px;">
+                                </div>
+                                <div class="remote-storage-actions">
                                     <MudButton Variant="Variant.Outlined"
                                                Color="Color.Primary"
                                                StartIcon="@(_isSavingRemoteStorage ? null : Icons.Material.Filled.NetworkCheck)"
@@ -125,8 +125,8 @@
                                                Disabled="target.IsVerifying">
                                         <MudText>Remove</MudText>
                                     </MudButton>
-                                </MudStack>
-                            </MudStack>
+                                </div>
+                            </div>
 
                             @if (!string.IsNullOrEmpty(target.VerificationMessage) && target.VerificationSucceeded == false)
                             {

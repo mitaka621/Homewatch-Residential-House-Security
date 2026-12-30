@@ -1,0 +1,189 @@
+@inject IUserTimeZoneService _userTimeZoneService
+
+<div class="device-card @(_areDetailsShown ? "device-card-open" : string.Empty)">
+    <MudCard Elevation="6">
+        <div class="device-card-row">
+            <button type="button" class="device-card-toggle" aria-expanded="@(_areDetailsShown ? "true" : "false")" @onclick="ToggleDetails">
+                <span class="device-card-text">
+                    <span class="device-card-name">@GetName()</span>
+                    @if (Device.PairStatus == DevicePairStatus.Paired)
+                    {
+                        <span class="device-card-summary @(IsAlert ? "device-card-summary-alert" : string.Empty)">@Summary</span>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Inline="true" Color="@GetStatusColor()">@MiscUtilities.GetDisplayNameAttributeValue(Device.PairStatus)</MudText>
+                    }
+                </span>
+                <MudIcon Icon="@Icons.Material.Filled.ExpandMore" Class="device-card-arrow" />
+            </button>
+            @if (Device.PairStatus == DevicePairStatus.Removed)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Restore" Color="Color.Primary" aria-label="@($"Restore {GetName()}")" OnClick="OnRestored" />
+            }
+            else if (CanResumeSetup)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.PlayArrow" Color="Color.Primary" aria-label="@($"Resume setup of {GetName()}")" OnClick="OnSetupResumed" />
+            }
+            else
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Settings" aria-label="@($"Configure {GetName()}")" OnClick="OnConfigured" />
+            }
+        </div>
+        <MudCardHeader>
+            <CardHeaderContent>
+                <div class="d-flex align-center justify-space-between">
+                    <div class="device-card-title">
+                        <MudText Typo="Typo.h6">
+                            <MudIcon Icon="@Icon" Size="Size.Small" Class="mr-2" />
+                            @GetName()
+                        </MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            ID: @Device.Id
+                        </MudText>
+                    </div>
+                    <MudChip T="string" Color="@GetStatusColor()"
+                             Class="flex-shrink-0"
+                             Size="Size.Small"
+                             Icon="@GetStatusIcon()">
+                        @MiscUtilities.GetDisplayNameAttributeValue(Device.PairStatus)
+                    </MudChip>
+                </div>
+            </CardHeaderContent>
+        </MudCardHeader>
+        <MudCardContent>
+            <MudStack Spacing="2">
+                <DeviceCardDetailComponent Icon="@Icons.Material.Filled.NetworkWifi" Label="IP">@(string.IsNullOrWhiteSpace(Device.Ipv4Address) ? "Unknown" : Device.Ipv4Address)</DeviceCardDetailComponent>
+                @ChildContent
+                @if (!string.IsNullOrWhiteSpace(Device.FirmwareVersion))
+                {
+                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Memory" Label="Firmware">@Device.FirmwareVersion</DeviceCardDetailComponent>
+                }
+                <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Schedule" Label="Added">@_userTimeZoneService.ToLocal(Device.CreatedAt).ToString("MMM dd, yyyy")</DeviceCardDetailComponent>
+                @if (Device.UpdatedAt.HasValue)
+                {
+                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Update" Label="Updated">@_userTimeZoneService.ToLocal(Device.UpdatedAt.Value).ToString("MMM dd, yyyy HH:mm")</DeviceCardDetailComponent>
+                }
+                <div class="device-card-id">
+                    <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Tag" Label="ID">@Device.Id</DeviceCardDetailComponent>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Device.Fingerprint))
+                {
+                    <MudTooltip Text="@Device.Fingerprint">
+                        <DeviceCardDetailComponent Icon="@Icons.Material.Filled.Fingerprint" Label="Fingerprint">@Device.Fingerprint</DeviceCardDetailComponent>
+                    </MudTooltip>
+                }
+            </MudStack>
+        </MudCardContent>
+        <MudCardActions Class="d-flex justify-space-between">
+            @if (Device.PairStatus == DevicePairStatus.Removed)
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.Restore"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           Variant="Variant.Text"
+                           OnClick="OnRestored">
+                    Restore
+                </MudButton>
+            }
+            else
+            {
+                @if (CanResumeSetup)
+                {
+                    <MudButton StartIcon="@Icons.Material.Filled.PlayArrow"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               Variant="Variant.Filled"
+                               OnClick="OnSetupResumed">
+                        Resume Setup
+                    </MudButton>
+                }
+                else
+                {
+                    <MudButton StartIcon="@Icons.Material.Filled.Edit"
+                               Color="Color.Secondary"
+                               Size="Size.Small"
+                               Variant="Variant.Text"
+                               OnClick="OnConfigured">
+                        Configure
+                    </MudButton>
+                }
+                <MudButton StartIcon="@Icons.Material.Filled.Delete"
+                           Color="Color.Error"
+                           Size="Size.Small"
+                           Variant="Variant.Text"
+                           OnClick="OnForgotten">
+                    Forget
+                </MudButton>
+            }
+        </MudCardActions>
+    </MudCard>
+</div>
+
+@code {
+    private bool _areDetailsShown;
+
+    [Parameter, EditorRequired]
+    public DeviceDisplayModel Device { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Icon { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Summary { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsAlert { get; set; }
+
+    [Parameter]
+    public string UnnamedText { get; set; } = "Unnamed Device";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public EventCallback OnConfigured { get; set; }
+
+    [Parameter]
+    public EventCallback OnForgotten { get; set; }
+
+    [Parameter]
+    public EventCallback OnRestored { get; set; }
+
+    [Parameter]
+    public EventCallback OnSetupResumed { get; set; }
+
+    private bool CanResumeSetup => Device.PairStatus == DevicePairStatus.PairingPending && OnSetupResumed.HasDelegate;
+
+    private void ToggleDetails()
+    {
+        _areDetailsShown = !_areDetailsShown;
+    }
+
+    private string GetName()
+    {
+        return Device.Name ?? UnnamedText;
+    }
+
+    private Color GetStatusColor()
+    {
+        return Device.PairStatus switch
+        {
+            DevicePairStatus.Paired => Color.Success,
+            DevicePairStatus.PairingPending => Color.Warning,
+            DevicePairStatus.Removed => Color.Error,
+            _ => Color.Default
+        };
+    }
+
+    private string GetStatusIcon()
+    {
+        return Device.PairStatus switch
+        {
+            DevicePairStatus.Paired => Icons.Material.Filled.CheckCircle,
+            DevicePairStatus.PairingPending => Icons.Material.Filled.Sync,
+            DevicePairStatus.Removed => Icons.Material.Filled.Block,
+            _ => Icons.Material.Filled.Help
+        };
+    }
+}
