@@ -797,6 +797,9 @@ namespace Homewatch.Infrastructure.Migrations
                     b.Property<bool>("IsSyncEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<int>("LoadNotificationThresholdPercent")
+                        .HasColumnType("int");
+
                     b.Property<string>("ProtectedPassword")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");

@@ -1,6 +1,6 @@
-using Homewatch.Contracts.Constants;
 using Homewatch.Contracts.Abstractions.Repositories;
 using Homewatch.Contracts.Abstractions.Services;
+using Homewatch.Contracts.Constants;
 using Homewatch.Contracts.Dtos.EmailNotificationDtos;
 using Homewatch.Contracts.Dtos.NotificationDtos;
 using Homewatch.Contracts.Enums;
@@ -30,6 +30,7 @@ namespace Homewatch.Core.Services.SystemServices
         private readonly IEmailNotificationSettingsRepository _emailNotificationSettingsRepository;
         private readonly IUserRepository _userRepository;
         private readonly IDataProtector _appPasswordProtector;
+        private readonly IEmailRetryQueue _emailRetryQueue;
         private readonly ILogger<GmailNotificationService> _logger;
         private readonly string _smtpHost;
         private readonly int _smtpPort;
@@ -39,12 +40,14 @@ namespace Homewatch.Core.Services.SystemServices
             IEmailNotificationSettingsRepository emailNotificationSettingsRepository,
             IUserRepository userRepository,
             IDataProtectionProvider dataProtectionProvider,
+            IEmailRetryQueue emailRetryQueue,
             IConfiguration configuration,
             ILogger<GmailNotificationService> logger)
         {
             _emailNotificationSettingsRepository = emailNotificationSettingsRepository;
             _userRepository = userRepository;
             _appPasswordProtector = dataProtectionProvider.CreateProtector("Homewatch.EmailNotificationSettings.AppPassword");
+            _emailRetryQueue = emailRetryQueue;
             _logger = logger;
 
             var configurationSection = configuration.GetSection("EmailNotificationConfig");
@@ -242,7 +245,9 @@ namespace Homewatch.Core.Services.SystemServices
             }
             catch (Exception exception)
             {
-                _logger.LogError(exception, "Failed to send email notification {NotificationName}.", notification.Name);
+                _logger.LogWarning(exception, "Failed to send email notification {NotificationName}.", notification.Name);
+
+                _emailRetryQueue.Enqueue(notification, userIds);
 
                 return false;
             }

@@ -16,5 +16,7 @@ namespace Homewatch.Contracts.Dtos.RemoteStorageDtos
         public bool IsSyncEnabled { get; set; }
 
         public RetentionPeriod Retention { get; set; } = RemoteStorageTargetDefaults.Retention;
+
+        public int LoadNotificationThresholdPercent { get; set; } = RemoteStorageTargetDefaults.LoadNotificationThresholdPercent;
     }
 }

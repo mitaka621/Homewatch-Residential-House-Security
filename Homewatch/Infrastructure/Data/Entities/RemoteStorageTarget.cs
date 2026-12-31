@@ -22,6 +22,8 @@ namespace Homewatch.Infrastructure.Data.Entities
 
         public RetentionPeriod Retention { get; set; } = RemoteStorageTargetDefaults.Retention;
 
+        public int LoadNotificationThresholdPercent { get; set; } = RemoteStorageTargetDefaults.LoadNotificationThresholdPercent;
+
         public List<VideoChunkReplication> VideoChunkReplications { get; set; } = new();
     }
 }

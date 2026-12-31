@@ -198,6 +198,8 @@ namespace Homewatch.Core.BackgroundServices
                         && enabledTargets.TryGetValue(worker.Target.Id, out var storedTarget)
                         && !HasTargetChanged(worker.Target, storedTarget))
                     {
+                        worker.Target.LoadNotificationThresholdPercent = storedTarget.LoadNotificationThresholdPercent;
+
                         continue;
                     }
 

@@ -19,6 +19,7 @@ namespace Homewatch.Core.Services.RemoteStorage
 
         private readonly TimeSpan _syncLoadEvaluationInterval = TimeSpan.FromMinutes(1);
         private readonly TimeSpan _overloadNotificationDelay = TimeSpan.FromMinutes(10);
+        private readonly TimeSpan _unavailableNotificationDelay = TimeSpan.FromMinutes(2);
         private readonly TimeSpan _repeatedFailureLogInterval = TimeSpan.FromMinutes(10);
 
         private readonly Channel<VideoChunkReplicationItemDto> _channel = Channel.CreateUnbounded<VideoChunkReplicationItemDto>();
@@ -46,6 +47,10 @@ namespace Homewatch.Core.Services.RemoteStorage
         private DateTime _lastFailureLogUtc = DateTime.MinValue;
         private DateTime? _overloadedSinceUtc;
         private bool _isOverloadNotified;
+        private DateTime? _highLoadSinceUtc;
+        private bool _isHighLoadNotified;
+        private DateTime? _failingSinceUtc;
+        private bool _isUnavailableNotified;
 
         public RemoteStorageTargetWorker(
             RemoteStorageTargetDto target,
@@ -183,6 +188,12 @@ namespace Homewatch.Core.Services.RemoteStorage
                         var chunkSizeInBytes = await SmbOperationRunner.RunAsync(() => copySession.CopyVideoChunk(localChunkPath, item), cancellationToken);
 
                         _syncLoadTracker.RecordCopy(Stopwatch.GetElapsedTime(copyStartTimestamp), chunkSizeInBytes, item.ChunkEndTime);
+
+                        lock (_failureLogLock)
+                        {
+                            _failingSinceUtc = null;
+                            _isUnavailableNotified = false;
+                        }
                     }
 
                     await _videoChunkReplicationRepository.MarkVideoChunkReplicatedAsync(Target.Id, item.VideoChunkId);
@@ -210,6 +221,15 @@ namespace Homewatch.Core.Services.RemoteStorage
                             _retryDelay.TotalSeconds);
                     }
 
+                    if (IsUnavailableNotificationDue())
+                    {
+                        await PushNotificationAsync(
+                            "Remote storage unavailable",
+                            $"Video cannot be copied to {Target.SharePath}. New footage stays on the server and is copied when the share is available again. Reason: {exception.Message}",
+                            Icons.Material.Filled.CloudOff,
+                            Color.Error);
+                    }
+
                     await Task.Delay(_retryDelay, cancellationToken);
                 }
             }
@@ -232,14 +252,32 @@ namespace Homewatch.Core.Services.RemoteStorage
             }
         }
 
-        private async Task EvaluateSyncLoadIfDueAsync()
+        private bool IsUnavailableNotificationDue()
         {
-            RemoteStorageSyncStatusDto syncStatus;
-
-            lock (_syncLoadEvaluationLock)
+            lock (_failureLogLock)
             {
                 var now = DateTime.UtcNow;
 
+                _failingSinceUtc ??= now;
+
+                if (_isUnavailableNotified || now - _failingSinceUtc < _unavailableNotificationDelay)
+                {
+                    return false;
+                }
+
+                _isUnavailableNotified = true;
+
+                return true;
+            }
+        }
+
+        private async Task EvaluateSyncLoadIfDueAsync()
+        {
+            RemoteStorageSyncStatusDto syncStatus;
+            var now = DateTime.UtcNow;
+
+            lock (_syncLoadEvaluationLock)
+            {
                 if (now - _lastSyncLoadEvaluationUtc < _syncLoadEvaluationInterval)
                 {
                     return;
@@ -247,24 +285,46 @@ namespace Homewatch.Core.Services.RemoteStorage
 
                 _lastSyncLoadEvaluationUtc = now;
                 syncStatus = GetSyncStatus();
-
-                if (syncStatus.State != RemoteStorageSyncState.Overloaded)
-                {
-                    _overloadedSinceUtc = null;
-                    _isOverloadNotified = false;
-
-                    return;
-                }
-
-                _overloadedSinceUtc ??= now;
-
-                if (_isOverloadNotified || now - _overloadedSinceUtc < _overloadNotificationDelay)
-                {
-                    return;
-                }
-
-                _isOverloadNotified = true;
             }
+
+            if (syncStatus.State is RemoteStorageSyncState.Healthy or RemoteStorageSyncState.NearCapacity
+                && syncStatus.LoadPercent >= Target.LoadNotificationThresholdPercent)
+            {
+                _highLoadSinceUtc ??= now;
+
+                if (!_isHighLoadNotified && now - _highLoadSinceUtc >= _overloadNotificationDelay)
+                {
+                    _isHighLoadNotified = true;
+
+                    await PushNotificationAsync(
+                        "Video sync load is high",
+                        $"The sync load of {Target.SharePath} has stayed at or above the {Target.LoadNotificationThresholdPercent}% limit. The footage still arrives on time, but adding cameras or raising their resolution can make the sync fall behind.",
+                        Icons.Material.Filled.Speed,
+                        Color.Warning);
+                }
+            }
+            else
+            {
+                _highLoadSinceUtc = null;
+                _isHighLoadNotified = false;
+            }
+
+            if (syncStatus.State != RemoteStorageSyncState.Overloaded)
+            {
+                _overloadedSinceUtc = null;
+                _isOverloadNotified = false;
+
+                return;
+            }
+
+            _overloadedSinceUtc ??= now;
+
+            if (_isOverloadNotified || now - _overloadedSinceUtc < _overloadNotificationDelay)
+            {
+                return;
+            }
+
+            _isOverloadNotified = true;
 
             _logger.LogWarning(
                 "Video sync to {SharePath} cannot keep up: cameras record {RecordingMegabytesPerSecond:0.00} megabytes per second, {UploadMegabytesPerSecond:0.00} reach the share, {PendingChunkCount} chunks waiting.",
@@ -273,14 +333,19 @@ namespace Homewatch.Core.Services.RemoteStorage
                 syncStatus.UploadMegabytesPerSecond,
                 syncStatus.PendingChunkCount);
 
+            await PushNotificationAsync("Video sync cannot keep up", BuildOverloadNotificationDescription(), Icons.Material.Filled.SyncProblem, Color.Warning);
+        }
+
+        private async Task PushNotificationAsync(string name, string description, string icon, Color iconColor)
+        {
             try
             {
                 await _notificationsService.PushNotificationToAllUsersAsync(new CreateNotificationDto
                 {
-                    Name = "Video sync cannot keep up",
-                    Description = BuildOverloadNotificationDescription(),
-                    Icon = Icons.Material.Filled.SyncProblem,
-                    IconColor = Color.Warning,
+                    Name = name,
+                    Description = description,
+                    Icon = icon,
+                    IconColor = iconColor,
                     IsUnique = true,
                     NotificationType = NotificationType.System,
                     RelativeRedirectUrl = AppRoutes.RetentionSettings
@@ -288,7 +353,7 @@ namespace Homewatch.Core.Services.RemoteStorage
             }
             catch (Exception exception)
             {
-                _logger.LogError(exception, "Failed to send the video sync overload notification for {SharePath}.", Target.SharePath);
+                _logger.LogError(exception, "Failed to send the notification {NotificationName} for {SharePath}.", name, Target.SharePath);
             }
         }
 

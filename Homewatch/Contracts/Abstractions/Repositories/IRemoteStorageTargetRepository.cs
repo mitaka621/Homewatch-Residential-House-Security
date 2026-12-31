@@ -18,6 +18,8 @@ namespace Homewatch.Contracts.Abstractions.Repositories
 
         Task SetSyncEnabledAsync(Guid targetId, bool isSyncEnabled);
 
+        Task SetLoadNotificationThresholdAsync(Guid targetId, int thresholdPercent);
+
         Task<bool> DeleteTargetAsync(Guid targetId);
     }
 }

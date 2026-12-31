@@ -29,7 +29,8 @@ namespace Homewatch.Infrastructure.Repositories
                     Username = x.Username,
                     ProtectedPassword = x.ProtectedPassword,
                     IsSyncEnabled = x.IsSyncEnabled,
-                    Retention = x.Retention
+                    Retention = x.Retention,
+                    LoadNotificationThresholdPercent = x.LoadNotificationThresholdPercent
                 })
                 .ToListAsync();
         }
@@ -48,7 +49,8 @@ namespace Homewatch.Infrastructure.Repositories
                     Username = x.Username,
                     ProtectedPassword = x.ProtectedPassword,
                     IsSyncEnabled = x.IsSyncEnabled,
-                    Retention = x.Retention
+                    Retention = x.Retention,
+                    LoadNotificationThresholdPercent = x.LoadNotificationThresholdPercent
                 })
                 .ToDictionaryAsync(x => x.Id, y => y);
         }
@@ -67,7 +69,8 @@ namespace Homewatch.Infrastructure.Repositories
                     Username = x.Username,
                     ProtectedPassword = x.ProtectedPassword,
                     IsSyncEnabled = x.IsSyncEnabled,
-                    Retention = x.Retention
+                    Retention = x.Retention,
+                    LoadNotificationThresholdPercent = x.LoadNotificationThresholdPercent
                 })
                 .FirstOrDefaultAsync();
         }
@@ -123,6 +126,15 @@ namespace Homewatch.Infrastructure.Repositories
             await db.RemoteStorageTargets
                 .Where(x => x.Id == targetId)
                 .ExecuteUpdateAsync(x => x.SetProperty(y => y.IsSyncEnabled, isSyncEnabled));
+        }
+
+        public async Task SetLoadNotificationThresholdAsync(Guid targetId, int thresholdPercent)
+        {
+            await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+            await db.RemoteStorageTargets
+                .Where(x => x.Id == targetId)
+                .ExecuteUpdateAsync(x => x.SetProperty(y => y.LoadNotificationThresholdPercent, thresholdPercent));
         }
 
         public async Task<bool> DeleteTargetAsync(Guid targetId)

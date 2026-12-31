@@ -166,6 +166,10 @@ namespace Homewatch.Extensions
             services.AddHostedService<CameraTelemetryWriterService>();
             services.AddHostedService<DeviceResponseWatchdogService>();
 
+            services.AddSingleton<EmailRetryService>();
+            services.AddSingleton<IEmailRetryQueue>(sp => sp.GetRequiredService<EmailRetryService>());
+            services.AddHostedService(sp => sp.GetRequiredService<EmailRetryService>());
+
             services.AddSingleton<RemoteStorageReplicationService>();
             services.AddSingleton<IChunkReplicationQueue>(sp => sp.GetRequiredService<RemoteStorageReplicationService>());
             services.AddSingleton<IRemoteStorageSyncMonitor>(sp => sp.GetRequiredService<RemoteStorageReplicationService>());

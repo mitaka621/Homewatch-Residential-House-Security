@@ -11,6 +11,8 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         Task<RemoteStorageOperationResultDto> SaveTargetAsync(RemoteStorageTargetModel target);
 
+        Task SetLoadNotificationThresholdAsync(Guid targetId, int thresholdPercent);
+
         Task<RemoteStorageOperationResultDto> VerifyTargetAsync(RemoteStorageTargetModel target);
 
         Task<RemoteStorageOperationResultDto> DeleteTargetAsync(Guid targetId);

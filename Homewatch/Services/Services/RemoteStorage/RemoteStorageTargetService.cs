@@ -50,7 +50,8 @@ namespace Homewatch.Core.Services.RemoteStorage
                     Username = x.Username,
                     HasStoredPassword = !string.IsNullOrEmpty(x.ProtectedPassword),
                     IsSyncEnabled = x.IsSyncEnabled,
-                    Retention = x.Retention
+                    Retention = x.Retention,
+                    LoadNotificationThresholdPercent = x.LoadNotificationThresholdPercent
                 })
                 .ToList();
         }
@@ -112,6 +113,12 @@ namespace Homewatch.Core.Services.RemoteStorage
 
                 return CreateResult(false, "Failed to save remote storage settings.");
             }
+        }
+
+        public async Task SetLoadNotificationThresholdAsync(Guid targetId, int thresholdPercent)
+        {
+            await _remoteStorageTargetRepository.SetLoadNotificationThresholdAsync(targetId, thresholdPercent);
+            _remoteStorageSyncController.RequestRefresh();
         }
 
         public async Task<RemoteStorageOperationResultDto> DeleteTargetAsync(Guid targetId)

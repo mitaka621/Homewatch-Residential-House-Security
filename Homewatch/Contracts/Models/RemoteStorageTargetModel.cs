@@ -24,6 +24,8 @@ namespace Homewatch.Contracts.Models
 
         public RetentionPeriod Retention { get; set; } = RemoteStorageTargetDefaults.Retention;
 
+        public int LoadNotificationThresholdPercent { get; set; } = RemoteStorageTargetDefaults.LoadNotificationThresholdPercent;
+
         public bool IsVerifying { get; set; }
 
         public bool? VerificationSucceeded { get; set; }

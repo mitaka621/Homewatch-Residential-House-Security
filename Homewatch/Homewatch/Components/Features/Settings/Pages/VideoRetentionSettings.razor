@@ -101,6 +101,19 @@
                                             <MudSelectItem Value="@period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
                                         }
                                     </MudSelect>
+                                    @if (target.Id != null)
+                                    {
+                                        <MudNumericField T="int"
+                                                         HideSpinButtons="true"
+                                                         Value="target.LoadNotificationThresholdPercent"
+                                                         ValueChanged="@((int thresholdPercent) => OnLoadNotificationThresholdChangedAsync(target, thresholdPercent))"
+                                                         Label="Notify when the sync load reaches"
+                                                         Adornment="Adornment.End"
+                                                         AdornmentText="%"
+                                                         Min="1"
+                                                         Max="100"
+                                                         HelperText="Time spent catching up is left out. Saved automatically." />
+                                    }
                                 </div>
                                 <div class="remote-storage-actions">
                                     <MudButton Variant="Variant.Outlined"
@@ -562,6 +575,19 @@
         {
             await SaveRemoteStorageAsync(target);
         }
+    }
+
+    private async Task OnLoadNotificationThresholdChangedAsync(RemoteStorageTargetModel target, int thresholdPercent)
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        await _remoteStorageService.SetLoadNotificationThresholdAsync(target.Id!.Value, thresholdPercent);
+
+        target.LoadNotificationThresholdPercent = thresholdPercent;
+        _snackbar.Add($"Sync load notification limit set to {thresholdPercent}%.", Severity.Success);
     }
 
     private async Task<bool> RunVerificationAsync(RemoteStorageTargetModel target)

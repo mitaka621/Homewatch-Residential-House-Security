@@ -385,6 +385,9 @@
         catch (JSDisconnectedException)
         {
         }
+        catch (TaskCanceledException)
+        {
+        }
     }
 
     private async Task SetSectionOpenAsync(bool isOpen)
@@ -399,6 +402,9 @@
             await _jsRuntime.InvokeVoidAsync("notificationIsland.setSectionOpen", _islandElement, isOpen);
         }
         catch (JSDisconnectedException)
+        {
+        }
+        catch (TaskCanceledException)
         {
         }
     }
@@ -471,6 +477,9 @@
             await _jsRuntime.InvokeVoidAsync("notificationIsland.dispose", _islandElement);
         }
         catch (JSDisconnectedException)
+        {
+        }
+        catch (TaskCanceledException)
         {
         }
     }
