@@ -173,6 +173,28 @@ window.initCameraBoardSizing = () => {
 
 window.hasMousePointer = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
+window.enterMobileFullscreen = (element) => {
+  if (window.hasMousePointer()) {
+    return false;
+  }
+
+  element.requestFullscreen?.().catch(() => {});
+
+  document.querySelectorAll(".camera-stream[src]").forEach((img) => {
+    img.dataset.pausedUrl = img.getAttribute("src");
+    img.removeAttribute("src");
+  });
+
+  return true;
+};
+
+window.resumeCameraStreams = () => {
+  document.querySelectorAll(".camera-stream[data-paused-url]").forEach((img) => {
+    img.src = img.dataset.pausedUrl;
+    delete img.dataset.pausedUrl;
+  });
+};
+
 window.initCameraDragHandles = () => {
   if (window.__cameraDragHandlesInitialized) {
     return;

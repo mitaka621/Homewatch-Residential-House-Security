@@ -5,9 +5,20 @@
 
 <MudDialog>
     <DialogContent>
-        <div class="fullscreen-camera">
+        <div class="fullscreen-camera" @ref="_cameraElement" @onfullscreenchange="OnFullscreenChange">
             <div class="fullscreen-header">
                 <div class="fullscreen-controls">
+                    @if (_isMobile)
+                    {
+                        <MudToggleIconButton Toggled="_isOriginalResolution"
+                                             ToggledChanged="ToggleResolutionAsync"
+                                             Icon="@Icons.Material.Outlined.Hd"
+                                             ToggledIcon="@Icons.Material.Filled.Hd"
+                                             Color="Color.Default"
+                                             ToggledColor="Color.Success"
+                                             Size="Size.Medium"
+                                             aria-label="High resolution" />
+                    }
                     <MudIconButton Icon="@Icons.Material.Filled.Close" 
                                    Color="Color.Error" 
                                    Size="Size.Medium"
@@ -38,8 +49,11 @@
     [Parameter] 
     public Guid CameraId { get; set; } = default!;
 
-    private readonly Guid _streamToken = Guid.NewGuid();
+    private ElementReference _cameraElement;
     private bool _hasRenderedInteractively;
+    private bool _isBrowserFullscreen;
+    private bool _isMobile;
+    private bool _isOriginalResolution;
     private string FullscreenElementId => $"fullscreen-{CameraId}";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -47,8 +61,36 @@
         if (firstRender)
         {
             _hasRenderedInteractively = true;
+            _isMobile = await JS.InvokeAsync<bool>("enterMobileFullscreen", _cameraElement);
+            _isOriginalResolution = !_isMobile;
             await JS.InvokeVoidAsync("forceDialogFullscreen");
-            await JS.InvokeVoidAsync("startCameraStream", FullscreenElementId, GetStreamUrl());
+            await StartStreamAsync();
+
+            if (_isMobile)
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task ToggleResolutionAsync(bool isOriginalResolution)
+    {
+        _isOriginalResolution = isOriginalResolution;
+        await StartStreamAsync();
+    }
+
+    private async Task StartStreamAsync()
+    {
+        await JS.InvokeVoidAsync("startCameraStream", FullscreenElementId, GetStreamUrl());
+    }
+
+    private void OnFullscreenChange()
+    {
+        _isBrowserFullscreen = !_isBrowserFullscreen;
+
+        if (!_isBrowserFullscreen)
+        {
+            CloseDialog();
         }
     }
 
@@ -57,7 +99,7 @@
         MudDialog?.Close();
     }
 
-    private string GetStreamUrl() => $"/api/cameras/{CameraId}/stream?isOriginalResolution=true&t={_streamToken}";
+    private string GetStreamUrl() => $"/api/cameras/{CameraId}/stream?isOriginalResolution={_isOriginalResolution}&t={Guid.NewGuid()}";
 
     public async ValueTask DisposeAsync()
     {
@@ -67,6 +109,11 @@
         try
         {
             await JS.InvokeVoidAsync("stopCameraStreamById", FullscreenElementId);
+
+            if (_isMobile)
+            {
+                await JS.InvokeVoidAsync("resumeCameraStreams");
+            }
         }
         catch (JSDisconnectedException) { }
         catch (TaskCanceledException) { }
