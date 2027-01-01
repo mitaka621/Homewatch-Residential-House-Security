@@ -287,7 +287,7 @@ namespace Homewatch.Core.Services.RemoteStorage
                 syncStatus = GetSyncStatus();
             }
 
-            if (syncStatus.State is RemoteStorageSyncState.Healthy or RemoteStorageSyncState.NearCapacity
+            if ((syncStatus.State == RemoteStorageSyncState.Healthy || syncStatus.State == RemoteStorageSyncState.NearCapacity)
                 && syncStatus.LoadPercent >= Target.LoadNotificationThresholdPercent)
             {
                 _highLoadSinceUtc ??= now;

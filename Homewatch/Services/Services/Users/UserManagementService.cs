@@ -65,7 +65,7 @@ namespace Homewatch.Core.Services.Users
 
             var user = await _userRepository.GetUserByIdAsync(userId);
 
-            if (user is null)
+            if (user == null)
             {
                 return UpdateUserRolesResult.UserNotFound;
             }
@@ -93,7 +93,7 @@ namespace Homewatch.Core.Services.Users
 
             var user = await _userRepository.GetUserByIdAsync(userId);
 
-            if (user is null)
+            if (user == null)
             {
                 return DeleteUserResult.UserNotFound;
             }

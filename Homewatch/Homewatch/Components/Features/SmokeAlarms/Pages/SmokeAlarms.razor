@@ -1,0 +1,258 @@
+@attribute [Route(AppRoutes.SmokeAlarms)]
+@attribute [Authorize(Roles = $"{Roles.Admin},{Roles.User}")]
+@rendermode InteractiveServer
+@using Homewatch.Components.Features.SmokeAlarms.Components
+@using Homewatch.Components.Features.SmokeAlarms.Dialogs
+@using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos
+@using System.Globalization
+@inject ISmokeAlarmDetectorManagerService _smokeAlarmDetectorManagerService
+@inject ISmokeAlarmTestService _smokeAlarmTestService
+@inject IDeviceCategorySettingsService _deviceCategorySettingsService
+@inject IUserTimeZoneService _userTimeZoneService
+@inject IDialogService _dialogService
+@inject ISnackbar _snackbar
+@inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@inject AuthenticationStateProvider _authenticationStateProvider
+@implements IDisposable
+
+<PageTitle>Smoke Alarms - Homewatch</PageTitle>
+
+<PageLoader IsLoading="_isLoading" Message="Loading smoke alarms...">
+    <MudStack Spacing="1" Class="d-md-none mb-4">
+        <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2" Style="min-height: 42px;">
+            <MudText Typo="Typo.h4" Color="Color.Secondary" Style="font-size: clamp(1.25rem, calc((100vw - 200px) / 6.7), 2.125rem);">Smoke Alarms</MudText>
+            @if (_alarms.Count > 0)
+            {
+                <SmokeAlarmTestButton Test="_test" OnBegin="BeginTestAsync" OnStop="StopTestAsync" />
+            }
+        </MudStack>
+        @if (_alarms.Count > 0 && _test?.IsRunning != true)
+        {
+            @if (_isAdmin)
+            {
+                <MudButton Variant="Variant.Text" Color="@(IsTestDue ? Color.Warning : Color.Primary)" StartIcon="@Icons.Material.Filled.Settings" Class="align-self-start px-0" Style="text-transform: none;" aria-label="Test reminder and cleanup" OnClick="OpenSettingsAsync">@GetNextTest()</MudButton>
+            }
+            else if (NextTestTime != null)
+            {
+                <MudText Typo="Typo.body2" Color="@(IsTestDue ? Color.Warning : Color.Default)">@GetNextTest()</MudText>
+            }
+        }
+    </MudStack>
+
+    <MudGrid Spacing="2" Class="d-none d-md-flex align-center mb-4">
+        <MudItem md="4">
+            <MudText Typo="Typo.h4" Color="Color.Secondary">
+                <MudIcon Icon="@Icons.Material.Filled.LocalFireDepartment" Class="mr-2" />
+                Smoke Alarms
+            </MudText>
+        </MudItem>
+        @if (_alarms.Count > 0)
+        {
+            <MudItem md="4">
+                <MudStack AlignItems="AlignItems.Center" Spacing="1" Class="centered-under-island">
+                    <SmokeAlarmTestButton Test="_test" Size="Size.Large" OnBegin="BeginTestAsync" OnStop="StopTestAsync" />
+                    @if (_test?.IsRunning != true && NextTestTime != null)
+                    {
+                        <MudText Typo="Typo.body2" Color="@(IsTestDue ? Color.Warning : Color.Default)">@GetNextTest()</MudText>
+                    }
+                </MudStack>
+            </MudItem>
+            <MudItem md="4" Class="d-flex justify-end">
+                @if (_isAdmin)
+                {
+                    <MudTooltip Text="Test reminder and cleanup">
+                        <MudIconButton Icon="@Icons.Material.Filled.Settings" Color="Color.Primary" aria-label="Test reminder and cleanup" OnClick="OpenSettingsAsync" />
+                    </MudTooltip>
+                }
+            </MudItem>
+        }
+    </MudGrid>
+
+    @if (_alarms.Count == 0)
+    {
+        <MudPaper Elevation="2" Class="pa-8 text-center">
+            <MudIcon Icon="@Icons.Material.Outlined.LocalFireDepartment" Size="Size.Large" Color="Color.Secondary" Class="mb-4" />
+            <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mb-2">No smoke alarms connected</MudText>
+            <AuthorizeView Roles="@Roles.Admin">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="@AppRoutes.AllDevicesConfig">Add a smoke alarm</MudButton>
+            </AuthorizeView>
+        </MudPaper>
+    }
+    else
+    {
+        <MudGrid Spacing="4">
+            <MudItem xs="12" md="8" lg="9">
+                <MudStack Spacing="4">
+                    @if (_test != null)
+                    {
+                        <SmokeAlarmTestBanner Test="_test" OnClosed="() => _test = null" />
+                    }
+                    @foreach (var alarm in _alarms)
+                    {
+                        <SmokeAlarmCard @key="alarm.DeviceId"
+                                        Alarm="alarm"
+                                        Test="_test"
+                                        ExpectedCommunicationPeriod="_expectedCommunicationPeriod"
+                                        IsEditable="_isAdmin"
+                                        OnOpen="OpenConfigurationAsync" />
+                    }
+                </MudStack>
+            </MudItem>
+            <MudItem xs="12" md="4" lg="3" Class="order-first order-md-last">
+                <SmokeAlarmEventLog />
+            </MudItem>
+        </MudGrid>
+    }
+</PageLoader>
+
+@code {
+    private readonly TimeSpan _refreshInterval = TimeSpan.FromMinutes(1);
+
+    private List<SmokeAlarmOverviewDto> _alarms = [];
+    private SmokeAlarmTestDto? _test;
+    private TimeSpan? _expectedCommunicationPeriod;
+    private Timer? _refreshTimer;
+    private bool _isLoading = true;
+    private bool _isAdmin;
+    private int _loadNumber;
+
+    private DateTime? NextTestTime => _alarms.Min(x => x.NextTestTime);
+
+    private bool IsTestDue => NextTestTime <= DateTime.UtcNow;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _smokeAlarmDetectorManagerService.OnNewTelemetryAdded += OnNewTelemetry;
+        _smokeAlarmTestService.OnTestChanged += OnTestChanged;
+
+        if (_smokeAlarmTestService.LatestTest is { IsRunning: true } runningTest)
+        {
+            _test = runningTest;
+        }
+
+        _isAdmin = await _adminAuthorizationGuard.IsAdminAsync();
+
+        await LoadAsync();
+
+        _refreshTimer = new Timer(_ => _ = InvokeAsync(StateHasChanged), null, _refreshInterval, _refreshInterval);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _userTimeZoneService.EnsureInitializedAsync();
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        _smokeAlarmDetectorManagerService.OnNewTelemetryAdded -= OnNewTelemetry;
+        _smokeAlarmTestService.OnTestChanged -= OnTestChanged;
+        _refreshTimer?.Dispose();
+    }
+
+    private void OnNewTelemetry(SmokeAlarmDetectorPayloadDto telemetry)
+    {
+        _ = InvokeAsync(ReloadAsync);
+    }
+
+    private void OnTestChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            _test = _smokeAlarmTestService.LatestTest;
+            await ReloadAsync();
+        });
+    }
+
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        var loadNumber = ++_loadNumber;
+
+        var alarms = await _smokeAlarmDetectorManagerService.GetOverviewsAsync();
+        var categorySettings = await _deviceCategorySettingsService.GetAllAsync();
+
+        if (loadNumber != _loadNumber)
+        {
+            return;
+        }
+
+        _alarms = alarms;
+        _expectedCommunicationPeriod = categorySettings.First(x => x.DeviceCategory == DeviceTypeCategories.SmokeAlarm).ExpectedCommunicationPeriod.ToTimeSpan();
+        _isLoading = false;
+    }
+
+    private string GetNextTest()
+    {
+        if (NextTestTime is not { } nextTestTime)
+        {
+            return "No test reminder";
+        }
+
+        return IsTestDue ? "Test due" : $"Next test {_userTimeZoneService.ToLocal(nextTestTime).ToString("d MMM yyyy", CultureInfo.InvariantCulture)}";
+    }
+
+    private async Task BeginTestAsync()
+    {
+        if (!await _smokeAlarmTestService.StartTestAsync(await GetUserNameAsync()) && _smokeAlarmTestService.LatestTest?.IsRunning != true)
+        {
+            _snackbar.Add("A test cannot start while an alarm is sounding.", Severity.Warning);
+        }
+    }
+
+    private async Task StopTestAsync()
+    {
+        await _smokeAlarmTestService.StopTestAsync(await GetUserNameAsync());
+    }
+
+    private async Task<string> GetUserNameAsync()
+    {
+        return (await _authenticationStateProvider.GetAuthenticationStateAsync()).User.Identity?.Name ?? "Unknown user";
+    }
+
+    private async Task OpenSettingsAsync()
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        var dialog = await _dialogService.ShowAsync<SmokeAlarmSettingsDialog>("Smoke Alarm Settings", new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+
+        await dialog.Result;
+        await ReloadAsync();
+    }
+
+    private async Task OpenConfigurationAsync(SmokeAlarmOverviewDto alarm)
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        var parameters = new DialogParameters<ConfigureDeviceStandaloneDialog> { { x => x.DeviceId, alarm.DeviceId } };
+
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.Large,
+            FullWidth = true,
+            Position = DialogPosition.TopCenter,
+            BackdropClick = false,
+            BackgroundClass = "blurry-background"
+        };
+
+        var dialog = await _dialogService.ShowAsync<ConfigureDeviceStandaloneDialog>(null, parameters, options);
+
+        await dialog.Result;
+        await ReloadAsync();
+    }
+}

@@ -42,6 +42,10 @@ namespace Homewatch.Infrastructure.Repositories
         {
             await using var db = await _dbContextFactory.CreateDbContextAsync();
 
+            await db.SmokeAlarmEvents
+                .Where(x => (x.DeviceId == deviceId || x.DeviceId == null) && x.LoggedTimeUTC < cutoffUtc)
+                .ExecuteDeleteAsync();
+
             return await db.SmokeAlarmTelemetry
                 .Where(x => x.DeviceId == deviceId && x.LoggedTimeUTC < cutoffUtc)
                 .ExecuteDeleteAsync();
@@ -85,6 +89,62 @@ namespace Homewatch.Infrastructure.Repositories
                     Voltage = x.BatteryVoltage
                 })
                 .ToListAsync();
+        }
+
+        public async Task AddEventAsync(SmokeAlarmEventDto newEvent)
+        {
+            await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+
+            dbContext.SmokeAlarmEvents.Add(new SmokeAlarmEventRecord
+            {
+                DeviceId = newEvent.DeviceId,
+                EventType = newEvent.EventType,
+                LoggedTimeUTC = newEvent.LoggedTimeUTC,
+                SoundedAlarmCount = newEvent.SoundedAlarmCount,
+                TestedAlarmCount = newEvent.TestedAlarmCount
+            });
+
+            await dbContext.SaveChangesAsync();
+        }
+
+        public async Task<List<SmokeAlarmEventDto>> GetEventsAsync(int skip, int count)
+        {
+            await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+
+            return await dbContext.SmokeAlarmEvents
+                .AsNoTracking()
+                .Where(x => x.Device == null || x.Device.PairStatus == DevicePairStatus.Paired)
+                .OrderByDescending(x => x.LoggedTimeUTC)
+                .ThenBy(x => x.Id)
+                .Skip(skip)
+                .Take(count)
+                .Select(x => new SmokeAlarmEventDto
+                {
+                    Id = x.Id,
+                    DeviceId = x.DeviceId,
+                    DeviceName = x.Device != null ? x.Device.Name ?? string.Empty : string.Empty,
+                    LoggedTimeUTC = x.LoggedTimeUTC,
+                    EventType = x.EventType,
+                    SoundedAlarmCount = x.SoundedAlarmCount,
+                    TestedAlarmCount = x.TestedAlarmCount
+                })
+                .ToListAsync();
+        }
+
+        public async Task<int> GetEventCountAsync()
+        {
+            await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+
+            return await dbContext.SmokeAlarmEvents.CountAsync(x => x.Device == null || x.Device.PairStatus == DevicePairStatus.Paired);
+        }
+
+        public async Task<DateTime?> GetLatestEventTimeAsync(Guid deviceId, SmokeAlarmEventType eventType)
+        {
+            await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+
+            return await dbContext.SmokeAlarmEvents
+                .Where(x => x.DeviceId == deviceId && x.EventType == eventType)
+                .MaxAsync(x => (DateTime?)x.LoggedTimeUTC);
         }
     }
 }

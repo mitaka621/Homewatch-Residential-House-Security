@@ -1,0 +1,63 @@
+@inject IJSRuntime _jsRuntime
+
+<div class="smoke-render @(IsOffline ? "smoke-render-offline" : string.Empty)" role="img" aria-label="@Description">
+    @if (IsAnimated)
+    {
+        <video @key="RenderName"
+               @ref="_video"
+               class="smoke-render-video"
+               src="@Assets[$"{_folder}/{RenderName}.webm"]"
+               poster="@Assets[$"{_folder}/{_idleRenderName}.webp"]"
+               preload="auto"
+               loop
+               muted
+               playsinline
+               aria-hidden="true"></video>
+    }
+    <MudImage Src="@Assets[$"{_folder}/{RenderName}.webp"]" Alt="" Fluid="true" Class="smoke-render-picture" />
+</div>
+
+@code {
+    private const string _folder = "resources/smoke-alarms";
+    private const string _idleRenderName = "smoke-alarm";
+
+    private ElementReference _video;
+    private string _playingRenderName = _idleRenderName;
+
+    [Parameter, EditorRequired]
+    public SmokeAlarmStatus Status { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = string.Empty;
+
+    private bool IsOffline => Status == SmokeAlarmStatus.WaitingForReport || Status == SmokeAlarmStatus.NotReporting;
+
+    private bool IsAnimated => Status == SmokeAlarmStatus.FireDetected || Status == SmokeAlarmStatus.AlarmBatteryLow || Status == SmokeAlarmStatus.DetectorBatteryLow || Status == SmokeAlarmStatus.DetectorCharging;
+
+    private string RenderName => Status switch
+    {
+        SmokeAlarmStatus.FireDetected => "fire-detected",
+        SmokeAlarmStatus.AlarmBatteryLow => "replace-alarm-battery",
+        SmokeAlarmStatus.DetectorBatteryLow => "charge-detector",
+        SmokeAlarmStatus.DetectorCharging => "detector-charging",
+        SmokeAlarmStatus.DetectorCharged => "detector-charged",
+        _ => _idleRenderName
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var renderName = RenderName;
+
+        if (_playingRenderName == renderName)
+        {
+            return;
+        }
+
+        _playingRenderName = renderName;
+
+        if (IsAnimated)
+        {
+            await _jsRuntime.InvokeVoidAsync("previewVideo.repeat", _video);
+        }
+    }
+}

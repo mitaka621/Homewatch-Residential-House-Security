@@ -1,0 +1,40 @@
+@implements IDisposable
+
+@GetRemainingTime()
+
+@code {
+    private readonly TimeSpan _updateInterval = TimeSpan.FromSeconds(1);
+
+    private Timer? _updateTimer;
+    private DateTime? _timerEndTimeUTC;
+
+    [Parameter, EditorRequired]
+    public DateTime EndTimeUTC { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (_timerEndTimeUTC == EndTimeUTC)
+        {
+            return;
+        }
+
+        _timerEndTimeUTC = EndTimeUTC;
+
+        var untilNextSecond = TimeSpan.FromMilliseconds(Math.Abs((EndTimeUTC - DateTime.UtcNow).TotalMilliseconds % 1000));
+
+        _updateTimer?.Dispose();
+        _updateTimer = new Timer(_ => _ = InvokeAsync(StateHasChanged), null, untilNextSecond, _updateInterval);
+    }
+
+    public void Dispose()
+    {
+        _updateTimer?.Dispose();
+    }
+
+    private string GetRemainingTime()
+    {
+        var remainingTime = TimeSpan.FromSeconds(Math.Max(0, Math.Round((EndTimeUTC - DateTime.UtcNow).TotalSeconds)));
+
+        return $"{(int)remainingTime.TotalMinutes}:{remainingTime:ss}";
+    }
+}

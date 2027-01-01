@@ -39,7 +39,7 @@ namespace Homewatch.Controllers
         private IActionResult GetFile(IDeviceTypeFileStorageService fileStorageService, string fileName)
         {
             var fullPath = fileStorageService.ResolvePath(fileName);
-            if (fullPath is null || !System.IO.File.Exists(fullPath))
+            if (fullPath == null || !System.IO.File.Exists(fullPath))
             {
                 return NotFound();
             }

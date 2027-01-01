@@ -1,0 +1,28 @@
+@using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos
+
+@if (Test?.IsRunning == true)
+{
+    <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size" StartIcon="@Icons.Material.Filled.Stop" Class="flex-shrink-0" OnClick="OnStop">
+        Stop
+        <span class="d-none d-md-inline ml-1">test</span>
+        <span class="ml-2"><RemainingTime EndTimeUTC="Test.TimesOutAt" /></span>
+    </MudButton>
+}
+else
+{
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size" StartIcon="@Icons.Material.Filled.PlayArrow" Class="flex-shrink-0" OnClick="OnBegin">Begin test</MudButton>
+}
+
+@code {
+    [Parameter]
+    public SmokeAlarmTestDto? Test { get; set; }
+
+    [Parameter]
+    public Size Size { get; set; } = Size.Medium;
+
+    [Parameter]
+    public EventCallback OnBegin { get; set; }
+
+    [Parameter]
+    public EventCallback OnStop { get; set; }
+}

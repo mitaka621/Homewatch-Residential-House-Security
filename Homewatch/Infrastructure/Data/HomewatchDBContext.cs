@@ -42,6 +42,10 @@ namespace Homewatch.Infrastructure.Data
 
         public DbSet<SmokeAlarmDetectorConfiguration> SmokeAlarmDetectorConfigurations { get; set; }
 
+        public DbSet<SmokeAlarmEventRecord> SmokeAlarmEvents { get; set; }
+
+        public DbSet<AutomationAction> AutomationActions { get; set; }
+
         public DbSet<WaterLeakTelemetry> WaterLeakTelemetry { get; set; }
 
         public DbSet<WaterLeakDetectorConfiguration> WaterLeakDetectorConfigurations { get; set; }

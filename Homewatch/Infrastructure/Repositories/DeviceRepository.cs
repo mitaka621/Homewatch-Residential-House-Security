@@ -46,6 +46,11 @@ namespace Homewatch.Infrastructure.Repositories
         public async Task<bool> DeleteDeviceAsync(Guid deviceId)
         {
             await using var db = await DbContextFactory.CreateDbContextAsync();
+
+            await db.AutomationActions
+                .Where(x => x.TargetDeviceId == deviceId)
+                .ExecuteDeleteAsync();
+
             var result = await db.Devices
                 .Where(x => x.Id == deviceId)
                 .ExecuteDeleteAsync();

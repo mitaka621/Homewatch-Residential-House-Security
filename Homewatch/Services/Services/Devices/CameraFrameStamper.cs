@@ -256,7 +256,7 @@ namespace Homewatch.Core.Services.Devices
             catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
             {
             }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or ObjectDisposedException)
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ObjectDisposedException)
             {
                 _logger.LogWarning(ex, "Stopped reading stamped frames for camera {CameraId}.", Settings.CameraId);
             }
@@ -277,7 +277,7 @@ namespace Homewatch.Core.Services.Devices
             catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
             {
             }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException)
             {
             }
         }
@@ -330,7 +330,7 @@ namespace Homewatch.Core.Services.Devices
                     _ffmpeg.Kill(entireProcessTree: true);
                 }
             }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
             {
             }
         }

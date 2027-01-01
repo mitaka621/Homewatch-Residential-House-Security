@@ -794,7 +794,7 @@
             await _js.InvokeVoidAsync("destroyAllHlsStreams");
             await _js.InvokeVoidAsync("resetTimelines");
         }
-        catch (Exception ex) when (ex is JSDisconnectedException or JSException or InvalidOperationException)
+        catch (Exception ex) when (ex is JSDisconnectedException || ex is JSException || ex is InvalidOperationException)
         {
         }
     }

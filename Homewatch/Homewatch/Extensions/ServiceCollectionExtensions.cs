@@ -7,6 +7,7 @@ using Homewatch.Core.BackgroundServices;
 using Homewatch.Core.LoggerProviders.DatabaseLogger;
 using Homewatch.Core.LoggerProviders.NotificationLogger;
 using Homewatch.Core.LoggerProviders.WebInterfaceLogger;
+using Homewatch.Core.Services.Automation;
 using Homewatch.Core.Services.Devices;
 using Homewatch.Core.Services.DeviceSessionHandlers;
 using Homewatch.Core.Services.Provisioning;
@@ -94,6 +95,8 @@ namespace Homewatch.Extensions
             services.AddSingleton<ISmokeAlarmDetectorManagerService, SmokeAlarmDetectorManagerService>();
             services.AddSingleton<ISmokeAlarmTelemetryRepository, SmokeAlarmTelemetryRepository>();
             services.AddSingleton<ISmokeAlarmDetectorConfigurationService, SmokeAlarmDetectorConfigurationService>();
+            services.AddSingleton<IAutomationRepository, AutomationRepository>();
+            services.AddSingleton<IAutomationService, AutomationService>();
             services.AddSingleton<ICameraRepository, CameraRepository>();
             services.AddSingleton<ISmokeAlarmRepository, SmokeAlarmRepository>();
             services.AddSingleton<IWaterLeakDetectorConfigurationRepository, WaterLeakDetectorConfigurationRepository>();
@@ -170,6 +173,10 @@ namespace Homewatch.Extensions
             services.AddSingleton<IEmailRetryQueue>(sp => sp.GetRequiredService<EmailRetryService>());
             services.AddHostedService(sp => sp.GetRequiredService<EmailRetryService>());
 
+            services.AddSingleton<SmokeAlarmTestService>();
+            services.AddSingleton<ISmokeAlarmTestService>(sp => sp.GetRequiredService<SmokeAlarmTestService>());
+            services.AddHostedService(sp => sp.GetRequiredService<SmokeAlarmTestService>());
+
             services.AddSingleton<RemoteStorageReplicationService>();
             services.AddSingleton<IChunkReplicationQueue>(sp => sp.GetRequiredService<RemoteStorageReplicationService>());
             services.AddSingleton<IRemoteStorageSyncMonitor>(sp => sp.GetRequiredService<RemoteStorageReplicationService>());
@@ -214,7 +221,7 @@ namespace Homewatch.Extensions
                 options.KnownProxies.Clear();
 
                 var knownProxies = configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>();
-                if (knownProxies is not null)
+                if (knownProxies != null)
                 {
                     foreach (var proxy in knownProxies)
                     {

@@ -1,0 +1,95 @@
+@inject ISmokeAlarmTestService _smokeAlarmTestService
+@inject IDeviceCategorySettingsService _deviceCategorySettingsService
+@inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@inject ISnackbar _snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="4">
+            <MudSelect T="SmokeAlarmTestInterval"
+                       Label="Test the alarms every"
+                       Variant="Variant.Outlined"
+                       @bind-Value="_testInterval"
+                       ToStringFunc="@(interval => MiscUtilities.GetDisplayNameAttributeValue(interval))"
+                       Disabled="_isLoading || _isSaving">
+                @foreach (var interval in Enum.GetValues<SmokeAlarmTestInterval>())
+                {
+                    <MudSelectItem Value="@interval">@MiscUtilities.GetDisplayNameAttributeValue(interval)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="RetentionPeriod"
+                       Label="Delete telemetry and events after"
+                       Variant="Variant.Outlined"
+                       @bind-Value="_telemetryRetention"
+                       ToStringFunc="@(period => MiscUtilities.GetDisplayNameAttributeValue(period))"
+                       Disabled="_isLoading || _isSaving">
+                @foreach (var period in Enum.GetValues<RetentionPeriod>())
+                {
+                    <MudSelectItem Value="@period">@MiscUtilities.GetDisplayNameAttributeValue(period)</MudSelectItem>
+                }
+            </MudSelect>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Disabled="_isSaving">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_isLoading || _isSaving">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    public IMudDialogInstance? MudDialog { get; set; }
+
+    private SmokeAlarmTestInterval _testInterval;
+    private RetentionPeriod _telemetryRetention;
+    private bool _isLoading = true;
+    private bool _isSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            MudDialog?.Cancel();
+            return;
+        }
+
+        var categorySettings = await _deviceCategorySettingsService.GetAllAsync();
+
+        _testInterval = await _smokeAlarmTestService.GetTestIntervalAsync();
+        _telemetryRetention = categorySettings.First(x => x.DeviceCategory == DeviceTypeCategories.SmokeAlarm).TelemetryRetention;
+        _isLoading = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            if (await _smokeAlarmTestService.SetTestIntervalAsync(_testInterval))
+            {
+                await _deviceCategorySettingsService.UpdateTelemetryRetentionAsync(DeviceTypeCategories.SmokeAlarm, _telemetryRetention);
+                _snackbar.Add("Smoke alarm settings saved.", Severity.Success);
+                MudDialog?.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                _snackbar.Add("Failed to save the smoke alarm settings.", Severity.Error);
+            }
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        MudDialog?.Cancel();
+    }
+}

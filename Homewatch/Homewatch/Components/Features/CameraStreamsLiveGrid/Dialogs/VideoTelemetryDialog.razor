@@ -275,7 +275,7 @@
 
     private async Task RefreshAveragesAsync()
     {
-        if (_timeRange is not { EndsNow: true } || DateTime.UtcNow - _averagesLoadedUtc < _averagesRefreshInterval)
+        if (_timeRange?.EndsNow != true || DateTime.UtcNow - _averagesLoadedUtc < _averagesRefreshInterval)
         {
             return;
         }
@@ -301,12 +301,12 @@
 
     private string GetAverageTitle()
     {
-        return _timeRange is { IsCustom: true } ? $"{_timeRange.Name} (average)" : $"Last {GetPeriodName()} (average)";
+        return _timeRange?.IsCustom == true ? $"{_timeRange.Name} (average)" : $"Last {GetPeriodName()} (average)";
     }
 
     private string GetPeriodText()
     {
-        return _timeRange is { IsCustom: true } ? _timeRange.Name : $"the last {GetPeriodName()}";
+        return _timeRange?.IsCustom == true ? _timeRange.Name : $"the last {GetPeriodName()}";
     }
 
     private string GetPeriodName()

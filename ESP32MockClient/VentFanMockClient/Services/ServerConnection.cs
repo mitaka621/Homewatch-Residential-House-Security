@@ -44,7 +44,7 @@ public class ServerConnection : IDisposable
             return;
         }
 
-        if (_state is ConnectionState.WaitingForServer or ConnectionState.Connected)
+        if (_state == ConnectionState.WaitingForServer || _state == ConnectionState.Connected)
         {
             _eventLog.Add("The connection to the server ended");
             Disconnect();

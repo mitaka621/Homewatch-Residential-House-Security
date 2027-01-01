@@ -1,0 +1,173 @@
+@using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos
+@using System.Globalization
+@inject ISmokeAlarmDetectorManagerService _smokeAlarmDetectorManagerService
+@inject ISmokeAlarmTestService _smokeAlarmTestService
+@inject IUserTimeZoneService _userTimeZoneService
+@implements IDisposable
+
+<div class="event-log-list" role="log" aria-label="Smoke alarm events">
+    @if (_isTimeZoneKnown)
+    {
+        <MudList T="string" ReadOnly="true" Padding="false">
+            <MudVirtualize @ref="_eventList" T="SmokeAlarmEventDto" Enabled="true" ItemsProvider="GetEventsAsync" ItemSize="_rowHeight + _lineHeight" OverscanCount="_preloadedRows">
+                <ChildContent Context="loggedEvent">
+                    @if (loggedEvent.Id != _newestEventId)
+                    {
+                        <MudDivider DividerType="DividerType.Middle" Class="opacity-100" />
+                    }
+                    <MudListItem T="string"
+                                 Icon="@GetIcon(loggedEvent.EventType)"
+                                 IconColor="@GetColor(loggedEvent.EventType)"
+                                 IconSize="Size.Small"
+                                 Style="@($"height: {_rowHeight}px;")"
+                                 @key="loggedEvent.Id">
+                        <MudStack Row="true" Justify="Justify.SpaceBetween" Spacing="2">
+                            <div class="event-text">
+                                <MudText Typo="Typo.body2">@MiscUtilities.GetDisplayNameAttributeValue(loggedEvent.EventType)</MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary" title="@GetDetails(loggedEvent)">@GetDetails(loggedEvent)</MudText>
+                            </div>
+                            <MudTooltip Placement="Placement.Top" RootClass="flex-shrink-0" Class="text-nowrap">
+                                <ChildContent>
+                                    <MudStack Spacing="0" AlignItems="AlignItems.End">
+                                        <MudText Typo="Typo.body2">@GetTime(loggedEvent, "HH:mm")</MudText>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@GetDayName(loggedEvent)</MudText>
+                                    </MudStack>
+                                </ChildContent>
+                                <TooltipContent>
+                                    @GetTime(loggedEvent, "dddd, d MMM yyyy")<br />
+                                    @GetTime(loggedEvent, "HH:mm:ss")
+                                </TooltipContent>
+                            </MudTooltip>
+                        </MudStack>
+                    </MudListItem>
+                </ChildContent>
+                <Placeholder>
+                    <div style="height: @(_rowHeight + _lineHeight)px;"></div>
+                </Placeholder>
+                <NoRecordsContent>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary px-4">Nothing has happened yet.</MudText>
+                </NoRecordsContent>
+            </MudVirtualize>
+        </MudList>
+    }
+</div>
+
+@code {
+    private const int _preloadedRows = 10;
+    private const int _rowHeight = 56;
+    private const int _lineHeight = 1;
+
+    private MudVirtualize<SmokeAlarmEventDto>? _eventList;
+    private Guid? _newestEventId;
+    private bool _isTimeZoneKnown;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await _userTimeZoneService.EnsureInitializedAsync();
+
+        _smokeAlarmDetectorManagerService.OnEventAdded += OnEventsChanged;
+        _smokeAlarmTestService.OnTestChanged += OnEventsChanged;
+        _isTimeZoneKnown = true;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        _smokeAlarmDetectorManagerService.OnEventAdded -= OnEventsChanged;
+        _smokeAlarmTestService.OnTestChanged -= OnEventsChanged;
+    }
+
+    private void OnEventsChanged()
+    {
+        _ = InvokeAsync(RefreshEventsAsync);
+    }
+
+    private async Task RefreshEventsAsync()
+    {
+        if (_eventList != null)
+        {
+            await _eventList.RefreshDataAsync();
+        }
+
+        StateHasChanged();
+    }
+
+    private async ValueTask<ItemsProviderResult<SmokeAlarmEventDto>> GetEventsAsync(ItemsProviderRequest request)
+    {
+        var eventCount = await _smokeAlarmDetectorManagerService.GetEventCountAsync();
+        var events = await _smokeAlarmDetectorManagerService.GetEventsAsync(request.StartIndex, request.Count);
+
+        if (request.StartIndex == 0)
+        {
+            _newestEventId = events.FirstOrDefault()?.Id;
+        }
+
+        return new ItemsProviderResult<SmokeAlarmEventDto>(events, eventCount);
+    }
+
+    private string GetIcon(SmokeAlarmEventType eventType)
+    {
+        return eventType switch
+        {
+            SmokeAlarmEventType.FireDetected => Icons.Material.Filled.LocalFireDepartment,
+            SmokeAlarmEventType.FireCleared => Icons.Material.Filled.CheckCircle,
+            SmokeAlarmEventType.AlarmBatteryLow => Icons.Material.Filled.BatteryAlert,
+            SmokeAlarmEventType.DetectorBatteryLow => Icons.Material.Filled.Battery1Bar,
+            SmokeAlarmEventType.DetectorCharging => Icons.Material.Filled.BatteryChargingFull,
+            SmokeAlarmEventType.DetectorCharged => Icons.Material.Filled.BatteryFull,
+            SmokeAlarmEventType.DetectorOvercharged => Icons.Material.Filled.Bolt,
+            SmokeAlarmEventType.TestFailed => Icons.Material.Filled.HighlightOff,
+            _ => Icons.Material.Filled.TaskAlt
+        };
+    }
+
+    private Color GetColor(SmokeAlarmEventType eventType)
+    {
+        return eventType switch
+        {
+            SmokeAlarmEventType.FireDetected or SmokeAlarmEventType.DetectorOvercharged or SmokeAlarmEventType.TestFailed => Color.Error,
+            SmokeAlarmEventType.AlarmBatteryLow or SmokeAlarmEventType.DetectorBatteryLow => Color.Warning,
+            SmokeAlarmEventType.DetectorCharging => Color.Info,
+            _ => Color.Success
+        };
+    }
+
+    private string GetDetails(SmokeAlarmEventDto loggedEvent)
+    {
+        return loggedEvent switch
+        {
+            { EventType: SmokeAlarmEventType.TestPassed, TestedAlarmCount: 1 } => "The alarm sounded",
+            { EventType: SmokeAlarmEventType.TestPassed } => $"All {loggedEvent.TestedAlarmCount} alarms sounded",
+            { EventType: SmokeAlarmEventType.TestFailed } => $"{loggedEvent.SoundedAlarmCount}/{loggedEvent.TestedAlarmCount} alarms sounded",
+            _ => loggedEvent.DeviceName
+        };
+    }
+
+    private string GetTime(SmokeAlarmEventDto loggedEvent, string format)
+    {
+        return _userTimeZoneService.ToLocal(loggedEvent.LoggedTimeUTC).ToString(format, CultureInfo.InvariantCulture);
+    }
+
+    private string GetDayName(SmokeAlarmEventDto loggedEvent)
+    {
+        var day = _userTimeZoneService.ToLocal(loggedEvent.LoggedTimeUTC).Date;
+        var today = _userTimeZoneService.ToLocal(DateTime.UtcNow).Date;
+
+        if (day == today)
+        {
+            return "Today";
+        }
+
+        if (day == today.AddDays(-1))
+        {
+            return "Yesterday";
+        }
+
+        return day.ToString(day.Year == today.Year ? "d MMM" : "d MMM yyyy", CultureInfo.InvariantCulture);
+    }
+}

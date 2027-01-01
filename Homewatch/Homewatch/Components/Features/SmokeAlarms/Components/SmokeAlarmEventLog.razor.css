@@ -1,0 +1,15 @@
+.event-log {
+    position: sticky;
+    top: calc(var(--mud-appbar-height) + 16px);
+}
+
+.event-log ::deep .event-log-card {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--mud-appbar-height) - 122px);
+}
+
+.event-log-accordion {
+    display: flex;
+    max-height: 60vh;
+}

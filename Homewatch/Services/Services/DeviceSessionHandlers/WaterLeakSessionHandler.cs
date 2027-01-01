@@ -38,6 +38,10 @@ namespace Homewatch.Core.Services.DeviceSessionHandlers
 
         public bool SupportsAlarm => false;
 
+        public IReadOnlyList<AutomationEvent> AutomationEvents => [];
+
+        public IReadOnlyList<AutomationActionType> AutomationActions => [];
+
         public Task OnConnectedAsync(DeviceStreamingHandshakeDto device)
         {
             return Task.CompletedTask;

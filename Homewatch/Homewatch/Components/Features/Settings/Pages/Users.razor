@@ -165,7 +165,7 @@
         var dialog = await _dialogService.ShowAsync<AddUserDialog>("Add user", options);
         var result = await dialog.Result;
 
-        if (result is not null && !result.Canceled && result.Data is true)
+        if (result != null && !result.Canceled && result.Data is true)
         {
             await LoadUsersAsync();
         }
@@ -192,7 +192,7 @@
         var dialog = await _dialogService.ShowAsync<EditUserDialog>($"Edit user - {user.UserName}", parameters, options);
         var result = await dialog.Result;
 
-        if (result is not null && !result.Canceled && result.Data is true)
+        if (result != null && !result.Canceled && result.Data is true)
         {
             await LoadUsersAsync();
         }

@@ -68,7 +68,7 @@ namespace Homewatch.Core.Services.RemoteStorage
 
         private ISmbShareSession GetSession()
         {
-            if (_session is { IsConnected: true })
+            if (_session?.IsConnected == true)
             {
                 return _session;
             }

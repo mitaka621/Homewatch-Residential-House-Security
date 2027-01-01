@@ -76,7 +76,7 @@ namespace Homewatch.Extensions
         {
             for (var index = 0; index < configuration.Sources.Count; index++)
             {
-                if (configuration.Sources[index] is EnvironmentVariablesConfigurationSource { Prefix: null or "" })
+                if (configuration.Sources[index] is EnvironmentVariablesConfigurationSource source && string.IsNullOrEmpty(source.Prefix))
                 {
                     return index;
                 }

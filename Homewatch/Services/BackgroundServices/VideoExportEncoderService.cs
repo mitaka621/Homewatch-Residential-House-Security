@@ -444,7 +444,7 @@ namespace Homewatch.Core.BackgroundServices
 
                 var remainingMediaSeconds = Math.Max(0, input.TotalSeconds - encodedSeconds);
 
-                secondsRemaining = speed is > 0 ? remainingMediaSeconds / speed.Value : null;
+                secondsRemaining = speed > 0 ? remainingMediaSeconds / speed : null;
             }
             else
             {

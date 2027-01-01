@@ -41,6 +41,10 @@ namespace Homewatch.Core.Services.DeviceSessionHandlers
 
         public bool SupportsAlarm => true;
 
+        public IReadOnlyList<AutomationEvent> AutomationEvents => [];
+
+        public IReadOnlyList<AutomationActionType> AutomationActions => [];
+
         public async Task OnConnectedAsync(DeviceStreamingHandshakeDto device)
         {
             await _ventFanGroupControlService.SyncRunningStateAsync(device.Id);

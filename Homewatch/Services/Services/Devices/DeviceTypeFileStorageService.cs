@@ -46,7 +46,7 @@ namespace Homewatch.Core.Services.Devices
 
         public async Task<string> SaveAsync(IBrowserFile file, CancellationToken ct)
         {
-            if (file is null)
+            if (file == null)
             {
                 throw new ArgumentNullException(nameof(file));
             }
@@ -90,7 +90,7 @@ namespace Homewatch.Core.Services.Devices
             }
 
             var fullPath = ResolvePath(fileName);
-            if (fullPath is not null && File.Exists(fullPath))
+            if (fullPath != null && File.Exists(fullPath))
             {
                 File.Delete(fullPath);
             }

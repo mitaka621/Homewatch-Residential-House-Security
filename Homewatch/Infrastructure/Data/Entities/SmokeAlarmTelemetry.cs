@@ -15,6 +15,8 @@ namespace Homewatch.Infrastructure.Data.Entities
 
         public SmokeAlarmEvent Event { get; set; }
 
+        public bool IsTest { get; set; }
+
         public double BatterySOCPercent { get; set; }
 
         public double BatteryVoltage { get; set; }

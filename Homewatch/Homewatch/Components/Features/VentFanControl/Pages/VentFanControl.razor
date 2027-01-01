@@ -309,7 +309,7 @@
         var dialog = await _dialogService.ShowAsync<VentFanRoomNameDialog>(title, parameters, new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
         var result = await dialog.Result;
 
-        return result is { Canceled: false } ? result.Data as string : null;
+        return result?.Canceled == false ? result.Data as string : null;
     }
 
     private async Task DeleteRoomAsync(VentFanGroupDto group)
@@ -330,7 +330,7 @@
 
             var dialog = await _dialogService.ShowAsync<DecisionDialog>($"Delete {group.Name}?", parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
 
-            if (await dialog.Result is not { Canceled: false })
+            if ((await dialog.Result)?.Canceled != false)
             {
                 return;
             }

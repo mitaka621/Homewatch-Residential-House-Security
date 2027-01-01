@@ -63,7 +63,7 @@
             _shownState = (Telemetry, FanType, IsOffline);
             await _script.InvokeVoidAsync("update", DeviceId, GetState());
         }
-        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        catch (Exception exception) when (exception is JSDisconnectedException || exception is TaskCanceledException || exception is ObjectDisposedException)
         {
         }
         catch (JSException exception)
@@ -79,7 +79,7 @@
         return new
         {
             DoorState = (Telemetry?.DoorState ?? VentDoorState.Closed).ToString(),
-            IsDoorJammed = Telemetry is { IsDoorPositionAbnormal: true, DoorState: not (VentDoorState.Opening or VentDoorState.Closing) },
+            IsDoorJammed = Telemetry?.IsDoorPositionAbnormal == true && Telemetry.DoorState != VentDoorState.Opening && Telemetry.DoorState != VentDoorState.Closing,
             IsLimitSwitchEngaged = Telemetry?.IsLimitSwitchEngaged ?? true,
             IsFanRunning = Telemetry?.IsFanRunning ?? false,
             IsFanJammed = Telemetry?.IsFanJammed ?? false,

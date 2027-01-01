@@ -133,7 +133,7 @@ else
 
     private async Task ResolveUserIdAsync()
     {
-        if (AuthStateTask is null)
+        if (AuthStateTask == null)
         {
             return;
         }

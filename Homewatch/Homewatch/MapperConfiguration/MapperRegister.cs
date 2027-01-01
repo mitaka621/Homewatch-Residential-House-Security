@@ -1,3 +1,4 @@
+using Homewatch.Contracts.Dtos.AutomationDtos;
 using Homewatch.Contracts.Dtos.CameraConfigurationDtos;
 using Homewatch.Contracts.Dtos.CameraDtos;
 using Homewatch.Contracts.Dtos.DeviceDtos;
@@ -100,6 +101,8 @@ namespace Homewatch.MapperConfiguration
             RegisterTwoWayMap<DeviceStreamingHandshakeDto, DeviceStreamingHandshakeWithCameraConfigDto>(config);
 
             RegisterTwoWayMap<Notification, NotificationDto>(config);
+
+            RegisterTwoWayMap<AutomationAction, AutomationActionDto>(config);
         }
 
         private static void RegisterTwoWayMap<TFirst, TSecond>(TypeAdapterConfig config)

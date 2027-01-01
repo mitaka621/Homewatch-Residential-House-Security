@@ -22,6 +22,8 @@ namespace Homewatch.Contracts.Constants
 
         public const string VentFanControl = "/fans";
 
+        public const string SmokeAlarms = "/smoke-alarms";
+
         public const string AllDevicesConfig = "/allDevicesConfig";
 
         public const string DeviceConfigTemplate = _deviceConfigBase + "/{DeviceId:guid}";

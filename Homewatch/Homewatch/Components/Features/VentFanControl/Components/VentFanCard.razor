@@ -83,7 +83,7 @@
 
     private bool IsOffline => _telemetry == null || DateTime.UtcNow - _telemetry.LoggedTimeUTC > _offlineAfter;
 
-    private bool IsDoorMoving => _telemetry?.DoorState is VentDoorState.Opening or VentDoorState.Closing;
+    private bool IsDoorMoving => _telemetry?.DoorState == VentDoorState.Opening || _telemetry?.DoorState == VentDoorState.Closing;
 
     private bool IsDoorJammed => !IsOffline && !IsDoorMoving && _telemetry!.IsDoorPositionAbnormal;
 

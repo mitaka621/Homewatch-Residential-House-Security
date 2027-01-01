@@ -1,0 +1,154 @@
+@using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos
+@using System.Globalization
+@inject IUserTimeZoneService _userTimeZoneService
+
+<MudCard Elevation="4" Class="@GetBorderClass()" role="article" aria-label="@Alarm.Name">
+    <MudGrid Spacing="0">
+        <MudItem xs="12" sm="5" lg="4">
+            <MudCardHeader Class="py-2">
+                <CardHeaderContent>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2" Style="min-height: 48px;">
+                        <MudText Typo="Typo.h6" Style="overflow-wrap: anywhere;">@Alarm.Name</MudText>
+                        @if (IsWaitingForTest)
+                        {
+                            <MudProgressCircular Indeterminate="true" Color="Color.Info" Size="Size.Small" />
+                        }
+                        else if (IsTestPassed)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
+                        }
+                        else if (IsEditable)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Filled.Settings" Color="Color.Primary" Edge="Edge.End" aria-label="@($"Configure {Alarm.Name}")" OnClick="() => OnOpen.InvokeAsync(Alarm)" />
+                        }
+                    </MudStack>
+                </CardHeaderContent>
+            </MudCardHeader>
+            <MudCardContent Class="pt-0">
+                <SmokeAlarmRender Status="Status" Description="@($"{Alarm.Name}: {GetStatusName()}")" />
+                <MudText Typo="Typo.body1" Color="@GetStatusColor()">@GetStatusName()</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@GetDetails()</MudText>
+            </MudCardContent>
+        </MudItem>
+        <MudItem xs="12" sm="7" lg="8">
+            <DeviceAutomation DeviceId="Alarm.DeviceId" DeviceName="@Alarm.Name" IsEditable="IsEditable" />
+        </MudItem>
+    </MudGrid>
+</MudCard>
+
+@code {
+    private const string _dateFormat = "d MMM yyyy";
+
+    [Parameter, EditorRequired]
+    public SmokeAlarmOverviewDto Alarm { get; set; } = null!;
+
+    [Parameter]
+    public SmokeAlarmTestDto? Test { get; set; }
+
+    [Parameter]
+    public TimeSpan? ExpectedCommunicationPeriod { get; set; }
+
+    [Parameter]
+    public bool IsEditable { get; set; }
+
+    [Parameter]
+    public EventCallback<SmokeAlarmOverviewDto> OnOpen { get; set; }
+
+    private SmokeAlarmStatus Status => Alarm.GetStatus(ExpectedCommunicationPeriod);
+
+    private bool IsInTest => Status != SmokeAlarmStatus.FireDetected && Test?.PassedTimes.ContainsKey(Alarm.DeviceId) == true;
+
+    private bool IsTestPassed => IsInTest && Test!.PassedTimes[Alarm.DeviceId] != null;
+
+    private bool IsWaitingForTest => IsInTest && !IsTestPassed && Test!.IsRunning;
+
+    private bool IsTestMissed => IsInTest && !IsTestPassed && !Test!.IsRunning;
+
+    private bool IsTestDue => Status == SmokeAlarmStatus.AllClear && Alarm.NextTestTime <= DateTime.UtcNow;
+
+    private string GetBorderClass()
+    {
+        if (Status == SmokeAlarmStatus.FireDetected || Status == SmokeAlarmStatus.DetectorOvercharged)
+        {
+            return "mud-border-error";
+        }
+
+        if (IsTestPassed)
+        {
+            return "mud-border-success";
+        }
+
+        return IsWaitingForTest ? "mud-border-info" : string.Empty;
+    }
+
+    private string GetStatusName()
+    {
+        if (IsTestPassed)
+        {
+            return "Test passed";
+        }
+
+        if (IsWaitingForTest)
+        {
+            return "Hold its test button";
+        }
+
+        if (IsTestMissed)
+        {
+            return "Not tested";
+        }
+
+        return IsTestDue ? "Test due" : MiscUtilities.GetDisplayNameAttributeValue(Status);
+    }
+
+    private Color GetStatusColor()
+    {
+        if (IsTestPassed)
+        {
+            return Color.Success;
+        }
+
+        if (IsWaitingForTest)
+        {
+            return Color.Info;
+        }
+
+        if (IsTestMissed || IsTestDue)
+        {
+            return Color.Warning;
+        }
+
+        return Status switch
+        {
+            SmokeAlarmStatus.FireDetected or SmokeAlarmStatus.DetectorOvercharged => Color.Error,
+            SmokeAlarmStatus.AlarmBatteryLow or SmokeAlarmStatus.DetectorBatteryLow => Color.Warning,
+            SmokeAlarmStatus.DetectorCharging => Color.Info,
+            SmokeAlarmStatus.DetectorCharged or SmokeAlarmStatus.AllClear => Color.Success,
+            _ => Color.Default
+        };
+    }
+
+    private string GetDetails()
+    {
+        var report = Alarm.LatestTelemetry;
+
+        if (report == null)
+        {
+            return "Check its power and Wi-Fi";
+        }
+
+        if (Status == SmokeAlarmStatus.NotReporting)
+        {
+            return $"Last report {FormatDate(report.LoggedTimeUTC)}";
+        }
+
+        var test = Alarm.LastTestedAt == null ? "Never tested" : $"Tested {FormatDate(Alarm.LastTestedAt.Value)}";
+
+        return double.IsNaN(report.BatterySOCPercent) ? test : $"Detector {report.BatterySOCPercent:0}\u00A0% · {test}";
+    }
+
+    private string FormatDate(DateTime utcTime)
+    {
+        return _userTimeZoneService.ToLocal(utcTime).ToString(_dateFormat, CultureInfo.InvariantCulture);
+    }
+}

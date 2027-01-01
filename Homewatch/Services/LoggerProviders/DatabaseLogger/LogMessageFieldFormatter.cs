@@ -27,7 +27,7 @@ namespace Homewatch.Core.LoggerProviders.DatabaseLogger
 
         internal static string? FormatException(string? exception)
         {
-            if (exception is null)
+            if (exception == null)
             {
                 return null;
             }

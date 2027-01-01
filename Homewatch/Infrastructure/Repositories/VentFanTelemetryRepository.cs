@@ -69,6 +69,21 @@ namespace Homewatch.Infrastructure.Repositories
             return _mapper.Map<List<VentFanPayloadDto>>(latestTelemetry);
         }
 
+        public async Task<List<VentFanPayloadDto>> GetLatestTelemetryForDoorStateAsync(Guid deviceId, VentDoorState doorState, DateTime beforeUtc, int count)
+        {
+            await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+
+            var latestTelemetry = await dbContext.VentFanTelemetry
+                .AsNoTracking()
+                .Where(x => x.DeviceId == deviceId && x.LoggedTimeUTC < beforeUtc)
+                .Where(x => x.DoorState == doorState || x.IsDoorPositionAbnormal)
+                .OrderByDescending(x => x.LoggedTimeUTC)
+                .Take(count)
+                .ToListAsync();
+
+            return _mapper.Map<List<VentFanPayloadDto>>(latestTelemetry);
+        }
+
         public async IAsyncEnumerable<VentFanPayloadDto> GetTelemetryHistoryAsync(Guid deviceId, DateTime startUtc, DateTime endUtc)
         {
             await using var dbContext = await _dbContextFactory.CreateDbContextAsync();

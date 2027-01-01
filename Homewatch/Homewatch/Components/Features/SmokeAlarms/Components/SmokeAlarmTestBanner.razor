@@ -1,0 +1,47 @@
+@using Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos
+
+<MudAlert Severity="GetSeverity()" ShowCloseIcon="@(!Test.IsRunning)" CloseIconClicked="OnClosed" role="status">
+    <MudText Typo="Typo.body1">@GetTitle()</MudText>
+    @if (Test.IsRunning)
+    {
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="mt-2">
+            <MudProgressLinear Value="Test.PassedCount" Max="Test.PassedTimes.Count" Color="Color.Success" Rounded="true" Size="Size.Medium" Class="flex-1" aria-label="Tested alarms" />
+            <MudText Typo="Typo.body2" Class="flex-shrink-0">@Test.PassedCount of @Test.PassedTimes.Count tested</MudText>
+        </MudStack>
+    }
+</MudAlert>
+
+@code {
+    [Parameter, EditorRequired]
+    public SmokeAlarmTestDto Test { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
+
+    private int MissedCount => Test.PassedTimes.Count - Test.PassedCount;
+
+    private string GetTitle()
+    {
+        if (Test.IsRunning)
+        {
+            return "Hold the test button on each alarm for 5 seconds.";
+        }
+
+        return MissedCount switch
+        {
+            0 => "Every alarm passed the test.",
+            1 => "The test ended. 1 alarm was not tested.",
+            _ => $"The test ended. {MissedCount} alarms were not tested."
+        };
+    }
+
+    private Severity GetSeverity()
+    {
+        if (Test.IsRunning)
+        {
+            return Severity.Info;
+        }
+
+        return MissedCount == 0 ? Severity.Success : Severity.Warning;
+    }
+}

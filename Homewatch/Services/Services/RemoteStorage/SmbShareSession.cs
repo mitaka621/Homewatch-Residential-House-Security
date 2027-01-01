@@ -172,7 +172,7 @@ namespace Homewatch.Core.Services.RemoteStorage
                 CreateOptions.FILE_NON_DIRECTORY_FILE | CreateOptions.FILE_SYNCHRONOUS_IO_ALERT,
                 null);
 
-            if (status is NTStatus.STATUS_OBJECT_NAME_NOT_FOUND or NTStatus.STATUS_OBJECT_PATH_NOT_FOUND)
+            if (status == NTStatus.STATUS_OBJECT_NAME_NOT_FOUND || status == NTStatus.STATUS_OBJECT_PATH_NOT_FOUND)
             {
                 return null;
             }
@@ -263,7 +263,7 @@ namespace Homewatch.Core.Services.RemoteStorage
                 CreateOptions.FILE_DIRECTORY_FILE | CreateOptions.FILE_SYNCHRONOUS_IO_ALERT,
                 null);
 
-            if (status is NTStatus.STATUS_OBJECT_NAME_NOT_FOUND or NTStatus.STATUS_OBJECT_PATH_NOT_FOUND)
+            if (status == NTStatus.STATUS_OBJECT_NAME_NOT_FOUND || status == NTStatus.STATUS_OBJECT_PATH_NOT_FOUND)
             {
                 return new List<FileDirectoryInformation>();
             }
@@ -274,7 +274,7 @@ namespace Homewatch.Core.Services.RemoteStorage
             {
                 status = _fileStore.QueryDirectory(out var entries, handle, searchPattern, FileInformationClass.FileDirectoryInformation);
 
-                if (status is not (NTStatus.STATUS_NO_MORE_FILES or NTStatus.STATUS_NO_SUCH_FILE))
+                if (status != NTStatus.STATUS_NO_MORE_FILES && status != NTStatus.STATUS_NO_SUCH_FILE)
                 {
                     HandleNTStates(status, $"Listing folder {sharePath}");
                 }
@@ -303,7 +303,7 @@ namespace Homewatch.Core.Services.RemoteStorage
                 entryTypeOption | CreateOptions.FILE_SYNCHRONOUS_IO_ALERT,
                 null);
 
-            if (status is NTStatus.STATUS_OBJECT_NAME_NOT_FOUND or NTStatus.STATUS_OBJECT_PATH_NOT_FOUND)
+            if (status == NTStatus.STATUS_OBJECT_NAME_NOT_FOUND || status == NTStatus.STATUS_OBJECT_PATH_NOT_FOUND)
             {
                 return;
             }

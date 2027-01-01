@@ -40,6 +40,10 @@ namespace Homewatch.Core.Services.DeviceSessionHandlers
 
         public bool SupportsAlarm => true;
 
+        public IReadOnlyList<AutomationEvent> AutomationEvents => [];
+
+        public IReadOnlyList<AutomationActionType> AutomationActions => [];
+
         public CameraSessionHandler(
             ILogger<CameraSessionHandler> logger,
             IActiveCameraConnections activeCameraConnections,

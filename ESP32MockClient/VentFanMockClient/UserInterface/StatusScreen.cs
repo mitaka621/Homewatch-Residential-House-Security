@@ -59,7 +59,7 @@ public class StatusScreen
             ClearAfterResize();
             DrawChangedLines(CreateLines());
         }
-        catch (Exception exception) when (exception is ArgumentOutOfRangeException or IOException)
+        catch (Exception exception) when (exception is ArgumentOutOfRangeException || exception is IOException)
         {
             //the window became smaller while drawing, the next drawing starts from an empty screen
             _windowWidth = 0;
@@ -172,7 +172,7 @@ public class StatusScreen
             return CreateLine("Door", $"{description}, position abnormal", _problemColor);
         }
 
-        return CreateLine("Door", description, state is DoorState.Opening or DoorState.Closing ? _busyColor : _normalColor);
+        return CreateLine("Door", description, (state == DoorState.Opening || state == DoorState.Closing) ? _busyColor : _normalColor);
     }
 
     private ScreenLine DescribeFan()

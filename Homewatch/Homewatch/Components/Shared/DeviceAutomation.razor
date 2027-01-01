@@ -1,0 +1,278 @@
+@using Homewatch.Contracts.Dtos.AutomationDtos
+@inject IAutomationService _automationService
+@inject IAdminAuthorizationGuard _adminAuthorizationGuard
+@inject ISnackbar _snackbar
+@implements IDisposable
+
+@if (_automation?.Events.Count > 0)
+{
+    <section class="automation" aria-label="@($"Automation of {DeviceName}")">
+        <MudCardHeader Class="py-2">
+            <CardHeaderContent>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2" Style="min-height: 48px;">
+                    <MudText Typo="Typo.h6">Automation</MudText>
+                    @if (IsEditable)
+                    {
+                        <MudSwitch T="bool"
+                                   Value="_automation.IsEnabled"
+                                   ValueChanged="SetEnabledAsync"
+                                   Color="Color.Primary"
+                                   Class="mr-n2"
+                                   aria-label="@($"Automation of {DeviceName}")" />
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@(_automation.IsEnabled ? "On" : "Off")</MudText>
+                    }
+                </MudStack>
+            </CardHeaderContent>
+        </MudCardHeader>
+
+        <MudCardContent Class="pt-0">
+            <MudGrid Spacing="3" Style="@(_automation.IsEnabled ? null : "opacity: 0.45;")">
+                @foreach (var automationEvent in _automation.Events)
+                {
+                    var actions = _automation.Actions.Where(x => x.Event == automationEvent).ToList();
+                    var run = _automationService.GetRun(DeviceId, automationEvent);
+                    var eventName = MiscUtilities.GetDisplayNameAttributeValue(automationEvent);
+                    var canAdd = IsEditable && actions.Count < _automationService.MaximumActionCount && _automation.AvailableActions.Count > 0;
+
+                    <MudItem xs="12" lg="6" role="group" aria-label="@eventName" @key="automationEvent">
+                        <MudMenu Disabled="@(!CanRun(actions))" Dense="true" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+                            <ActivatorContent>
+                                <MudButton StartIcon="@GetIcon(automationEvent)"
+                                           IconColor="@GetColor(automationEvent)"
+                                           FullWidth="true"
+                                           Class="@GetButtonClass(CanRun(actions))">
+                                    @eventName
+                                </MudButton>
+                            </ActivatorContent>
+                            <ChildContent>
+                                <MudMenuItem Icon="@Icons.Material.Filled.PlayArrow" Disabled="@(run != null)" OnClick="() => RunAsync(automationEvent)">Run now</MudMenuItem>
+                            </ChildContent>
+                        </MudMenu>
+
+                        @foreach (var action in actions)
+                        {
+                            var isRunning = run?.CurrentActionId == action.Id;
+                            var isCompleted = run?.CompletedActionIds.Contains(action.Id) == true;
+                            var nextAction = actions.ElementAtOrDefault(actions.IndexOf(action) + 1);
+
+                            <div class="flow-step" @key="action.Id">
+                                @if (nextAction != null || canAdd)
+                                {
+                                    <div class="flow-trunk @GetLinkClass(nextAction, run)"></div>
+                                }
+                                <div class="flow-branch @GetLinkClass(action, run)"></div>
+                                <MudMenu Disabled="!IsEditable" Dense="true" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+                                    <ActivatorContent>
+                                        <MudButton Variant="@(isRunning ? Variant.Filled : Variant.Outlined)"
+                                                   Color="@(isRunning ? Color.Secondary : isCompleted ? Color.Success : Color.Primary)"
+                                                   StartIcon="@(isCompleted ? Icons.Material.Filled.CheckCircle : GetIcon(action.ActionType))"
+                                                   FullWidth="true"
+                                                   Class="@GetButtonClass(IsEditable)"
+                                                   aria-current="@(isRunning ? "step" : null)">
+                                            @GetActionName(action)
+                                        </MudButton>
+                                    </ActivatorContent>
+                                    <ChildContent>
+                                        <MudMenuItem Icon="@Icons.Material.Filled.ArrowUpward" Disabled="@(action == actions[0])" OnClick="() => MoveActionAsync(action, true)">Move up</MudMenuItem>
+                                        <MudMenuItem Icon="@Icons.Material.Filled.ArrowDownward" Disabled="@(action == actions[^1])" OnClick="() => MoveActionAsync(action, false)">Move down</MudMenuItem>
+                                        <MudMenuItem Icon="@Icons.Material.Filled.DeleteOutline" OnClick="() => RemoveActionAsync(action)">Remove</MudMenuItem>
+                                    </ChildContent>
+                                </MudMenu>
+                            </div>
+                        }
+
+                        @if (canAdd)
+                        {
+                            <div class="flow-step">
+                                <div class="flow-branch @GetLinkClass(null, run)"></div>
+                                <MudSelect @key="actions.Count"
+                                           T="AutomationActionDto"
+                                           Value="null"
+                                           ValueChanged="availableAction => AddActionAsync(automationEvent, availableAction)"
+                                           Placeholder="Add action"
+                                           Variant="Variant.Outlined"
+                                           Margin="Margin.Dense"
+                                           Dense="true"
+                                           Class="my-0"
+                                           aria-label="@($"Add an action to {eventName}")">
+                                    @foreach (var availableAction in _automation.AvailableActions)
+                                    {
+                                        <MudSelectItem T="AutomationActionDto" Value="availableAction">@GetActionName(availableAction)</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </div>
+                        }
+                        else if (actions.Count == 0)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary ml-2">No actions</MudText>
+                        }
+                    </MudItem>
+                }
+            </MudGrid>
+        </MudCardContent>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid DeviceId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string DeviceName { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsEditable { get; set; }
+
+    private DeviceAutomationDto? _automation;
+
+    private int _loadNumber;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _automationService.OnAutomationChanged += OnAutomationChanged;
+        _automationService.OnRunChanged += OnRunChanged;
+
+        await LoadAsync();
+    }
+
+    public void Dispose()
+    {
+        _automationService.OnAutomationChanged -= OnAutomationChanged;
+        _automationService.OnRunChanged -= OnRunChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        var loadNumber = ++_loadNumber;
+
+        var automation = await _automationService.GetAutomationAsync(DeviceId);
+
+        if (loadNumber == _loadNumber)
+        {
+            _automation = automation;
+        }
+    }
+
+    private void OnAutomationChanged(Guid deviceId)
+    {
+        if (deviceId == DeviceId)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadAsync();
+                StateHasChanged();
+            });
+        }
+    }
+
+    private void OnRunChanged(Guid deviceId)
+    {
+        if (deviceId == DeviceId)
+        {
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private bool CanRun(List<AutomationActionDto> actions)
+    {
+        return IsEditable && _automation?.IsEnabled == true && actions.Count > 0;
+    }
+
+    private string GetLinkClass(AutomationActionDto? action, AutomationRunDto? run)
+    {
+        if (action == null)
+        {
+            return "flow-link-open";
+        }
+
+        if (run?.CurrentActionId == action.Id)
+        {
+            return "flow-link-active mud-secondary-text";
+        }
+
+        return run?.CompletedActionIds.Contains(action.Id) == true ? "mud-success-text" : "mud-primary-text";
+    }
+
+    private string GetButtonClass(bool isClickable)
+    {
+        return isClickable ? "flow-button" : "flow-button pointer-events-none";
+    }
+
+    private string GetIcon(AutomationEvent automationEvent)
+    {
+        return automationEvent switch
+        {
+            AutomationEvent.FireDetected => Icons.Material.Filled.LocalFireDepartment,
+            _ => Icons.Material.Filled.CheckCircle
+        };
+    }
+
+    private Color GetColor(AutomationEvent automationEvent)
+    {
+        return automationEvent switch
+        {
+            AutomationEvent.FireDetected => Color.Error,
+            _ => Color.Success
+        };
+    }
+
+    private string GetIcon(AutomationActionType actionType)
+    {
+        return actionType switch
+        {
+            AutomationActionType.TurnOnLights => Icons.Material.Filled.Lightbulb,
+            AutomationActionType.SetLightColor => Icons.Material.Filled.Palette,
+            AutomationActionType.SetLightAnimation => Icons.Material.Filled.AutoAwesome,
+            AutomationActionType.TurnOffLights => Icons.Material.Outlined.Lightbulb,
+            AutomationActionType.CutPower => Icons.Material.Filled.PowerOff,
+            _ => Icons.Material.Filled.Power
+        };
+    }
+
+    private string GetActionName(AutomationActionDto action)
+    {
+        return $"{MiscUtilities.GetDisplayNameAttributeValue(action.ActionType)} · {action.TargetDeviceName}";
+    }
+
+    private async Task RunAsync(AutomationEvent automationEvent)
+    {
+        if (await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        {
+            await _automationService.TriggerAsync(DeviceId, automationEvent);
+        }
+    }
+
+    private async Task SetEnabledAsync(bool isEnabled)
+    {
+        await SaveAsync(() => _automationService.SetEnabledAsync(DeviceId, isEnabled));
+    }
+
+    private async Task AddActionAsync(AutomationEvent automationEvent, AutomationActionDto? availableAction)
+    {
+        if (availableAction != null)
+        {
+            await SaveAsync(() => _automationService.AddActionAsync(DeviceId, automationEvent, availableAction.TargetDeviceId, availableAction.ActionType));
+        }
+    }
+
+    private async Task MoveActionAsync(AutomationActionDto action, bool isUp)
+    {
+        await SaveAsync(() => _automationService.MoveActionAsync(DeviceId, action.Id, isUp));
+    }
+
+    private async Task RemoveActionAsync(AutomationActionDto action)
+    {
+        await SaveAsync(() => _automationService.RemoveActionAsync(DeviceId, action.Id));
+    }
+
+    private async Task SaveAsync(Func<Task<bool>> save)
+    {
+        if (await _adminAuthorizationGuard.TryAuthorizeAdminAsync() && !await save())
+        {
+            _snackbar.Add($"The automation of {DeviceName} could not be changed.", Severity.Error);
+        }
+    }
+}

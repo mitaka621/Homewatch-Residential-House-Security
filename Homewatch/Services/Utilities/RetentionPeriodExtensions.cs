@@ -16,6 +16,7 @@ namespace Homewatch.Core.Utilities
                 RetentionPeriod.ThreeMonths => TimeSpan.FromDays(90),
                 RetentionPeriod.SixMonths => TimeSpan.FromDays(180),
                 RetentionPeriod.OneYear => TimeSpan.FromDays(365),
+                RetentionPeriod.TwoYears => TimeSpan.FromDays(730),
                 _ => null
             };
         }

@@ -100,5 +100,5 @@ window.previewVideo = (() => {
     document.addEventListener("scroll", scheduleUpdate, { capture: true, passive: true });
     window.addEventListener("resize", scheduleUpdate);
 
-    return { playActiveSection: scheduleUpdate };
+    return { playActiveSection: scheduleUpdate, repeat };
 })();

@@ -12,6 +12,8 @@ namespace Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos
 
         public SmokeAlarmEvent Event { get; set; }
 
+        public bool IsTest { get; set; }
+
         public double BatterySOCPercent { get; set; }
 
         public double BatteryVoltage { get; set; }
@@ -28,7 +30,7 @@ namespace Homewatch.Contracts.Dtos.SmokeAlarmDetectorDtos
 
         override public string ToString()
         {
-            return $"DeviceId: {DeviceId}, LoggedTimeUTC: {LoggedTimeUTC}, PayloadVersion: {PayloadVersion}, Event: {Event}, BatterySOCPercent: {BatterySOCPercent}, BatteryVoltage: {BatteryVoltage}, ChargeSenseVoltageThreashold: {ChargeSenseVoltageThreashold}, IsCharging: {IsCharging}, BootCount: {BootCount}, DetectedAlarmBeepCount: {DetectedAlarmBeepCount}";
+            return $"DeviceId: {DeviceId}, LoggedTimeUTC: {LoggedTimeUTC}, PayloadVersion: {PayloadVersion}, Event: {Event}, IsTest: {IsTest}, BatterySOCPercent: {BatterySOCPercent}, BatteryVoltage: {BatteryVoltage}, ChargeSenseVoltageThreashold: {ChargeSenseVoltageThreashold}, IsCharging: {IsCharging}, BootCount: {BootCount}, DetectedAlarmBeepCount: {DetectedAlarmBeepCount}";
         }
     }
 }

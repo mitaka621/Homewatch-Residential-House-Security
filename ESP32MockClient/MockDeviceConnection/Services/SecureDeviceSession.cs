@@ -47,7 +47,7 @@ public class SecureDeviceSession : IDisposable
 
     public bool IsActive => _aesGcm != null && (_tcpClient?.Connected ?? false);
 
-    public bool IsReceiving => _receiveTask is { IsCompleted: false };
+    public bool IsReceiving => _receiveTask?.IsCompleted == false;
 
     public bool Start(PreprovisionCredentials credentials)
     {

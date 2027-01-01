@@ -428,7 +428,7 @@ namespace Homewatch.Core.Services.Security
                 bool hasReportedMovement;
                 lock (state.Sync)
                 {
-                    hasReportedMovement = state.HasReportedTamper || (state.Connected && state.Latest is { MotionEvents: not CameraMotionEvents.None });
+                    hasReportedMovement = state.HasReportedTamper || (state.Connected && state.Latest != null && state.Latest.MotionEvents != CameraMotionEvents.None);
 
                     if (state.HasReportedTamper)
                     {

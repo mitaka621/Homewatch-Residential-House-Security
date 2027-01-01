@@ -138,7 +138,7 @@ public class VentFanDevice
 
             if (configuration.RootElement.ValueKind != JsonValueKind.Object
                 || !configuration.RootElement.TryGetProperty(_isRunningProperty, out var property)
-                || property.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                || (property.ValueKind != JsonValueKind.True && property.ValueKind != JsonValueKind.False))
             {
                 return false;
             }

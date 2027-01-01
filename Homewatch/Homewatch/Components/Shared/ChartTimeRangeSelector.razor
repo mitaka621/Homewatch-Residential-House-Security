@@ -54,7 +54,7 @@
         (TimeSpan.FromHours(1), "1 Hour"),
         (TimeSpan.FromHours(2), "2 Hours"),
         .. Enum.GetValues<RetentionPeriod>()
-            .Where(x => x != RetentionPeriod.OneYear && x.ToTimeSpan() != null)
+            .Where(x => x != RetentionPeriod.OneYear && x != RetentionPeriod.TwoYears && x.ToTimeSpan() != null)
             .Select(x => (x.ToTimeSpan()!.Value, MiscUtilities.GetDisplayNameAttributeValue(x)))
     ];
 
@@ -117,7 +117,7 @@
 
     private TimeSpan? GetSelectedPeriod()
     {
-        return TimeRange is { IsCustom: false } ? TimeRange.Duration : null;
+        return TimeRange?.IsCustom == false ? TimeRange.Duration : null;
     }
 
     private string GetRangeName()

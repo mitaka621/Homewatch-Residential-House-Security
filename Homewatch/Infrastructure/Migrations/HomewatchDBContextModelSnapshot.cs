@@ -22,6 +22,36 @@ namespace Homewatch.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.AutomationAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ActionType")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Event")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TargetDeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceId");
+
+                    b.HasIndex("TargetDeviceId");
+
+                    b.ToTable("AutomationActions");
+                });
+
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.CameraConfiguration", b =>
                 {
                     b.Property<Guid>("DeviceId")
@@ -193,6 +223,9 @@ namespace Homewatch.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("IsAutomationEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Name")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -262,7 +295,9 @@ namespace Homewatch.Infrastructure.Migrations
                             DeviceCategory = 1,
                             ExpectedCommunicationPeriod = 9,
                             MissedCommunicationAction = 0,
-                            TelemetryRetention = 8
+                            PreviewVideoName = "smoke-alarm.webm",
+                            PreviewVideoUpdatedAt = new DateTime(2026, 12, 30, 0, 0, 0, 0, DateTimeKind.Utc),
+                            TelemetryRetention = 9
                         },
                         new
                         {
@@ -356,8 +391,8 @@ namespace Homewatch.Infrastructure.Migrations
                             Attributes = 2,
                             Description = "Listens to a regular smoke detector and alerts the server when it sounds. Sends a health report every 24 hours.",
                             DeviceCategory = 1,
-                            IconName = "smoke-alarm.svg",
-                            IconUpdatedAt = new DateTime(2026, 12, 27, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IconName = "smoke-alarm.png",
+                            IconUpdatedAt = new DateTime(2026, 12, 30, 0, 0, 0, 0, DateTimeKind.Utc),
                             MainBoard = "ESP32-S3 Super Mini",
                             Name = "Smoke Alarm Detector"
                         },
@@ -863,15 +898,54 @@ namespace Homewatch.Infrastructure.Migrations
                     b.Property<double>("ChargeSenseVoltageThreashold")
                         .HasColumnType("float");
 
+                    b.Property<DateTime?>("LastTestedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<double>("MaxVoltageOverchargeWarning")
                         .HasColumnType("float");
 
                     b.Property<double>("MinBatterySOCForAlert")
                         .HasColumnType("float");
 
+                    b.Property<int>("TestInterval")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("TestReminderSentAt")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("DeviceId");
 
                     b.ToTable("SmokeAlarmDetectorConfigurations");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.SmokeAlarmEventRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("EventType")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LoggedTimeUTC")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("SoundedAlarmCount")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TestedAlarmCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoggedTimeUTC");
+
+                    b.HasIndex("DeviceId", "EventType", "LoggedTimeUTC");
+
+                    b.ToTable("SmokeAlarmEvents");
                 });
 
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.SmokeAlarmTelemetry", b =>
@@ -902,6 +976,9 @@ namespace Homewatch.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<bool>("IsCharging")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsTest")
                         .HasColumnType("bit");
 
                     b.Property<DateTime>("LoggedTimeUTC")
@@ -1320,6 +1397,25 @@ namespace Homewatch.Infrastructure.Migrations
                     b.ToTable("WaterLeakTelemetry");
                 });
 
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.AutomationAction", b =>
+                {
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "TargetDevice")
+                        .WithMany()
+                        .HasForeignKey("TargetDeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+
+                    b.Navigation("TargetDevice");
+                });
+
             modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.CameraConfiguration", b =>
                 {
                     b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
@@ -1429,6 +1525,16 @@ namespace Homewatch.Infrastructure.Migrations
                         .HasForeignKey("DeviceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("Homewatch.Infrastructure.Data.Entities.SmokeAlarmEventRecord", b =>
+                {
+                    b.HasOne("Homewatch.Infrastructure.Data.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Device");
                 });

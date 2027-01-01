@@ -1,0 +1,79 @@
+.automation ::deep .mud-menu,
+.automation ::deep .mud-menu-activator {
+    display: block;
+    width: 100%;
+}
+
+.automation ::deep .flow-button {
+    justify-content: flex-start;
+    min-height: 40px;
+    padding: 4px 12px;
+    line-height: 1.2;
+    text-align: left;
+    text-transform: none;
+}
+
+.flow-step {
+    position: relative;
+    padding: 22px 0 0 42px;
+}
+
+.flow-trunk,
+.flow-branch {
+    position: absolute;
+    left: 18px;
+    border-left: 2px solid currentColor;
+}
+
+.flow-trunk {
+    top: calc(50% - 1px);
+    bottom: 0;
+}
+
+.flow-branch {
+    top: 0;
+    width: 24px;
+    height: calc(50% + 12px);
+    border-bottom: 2px solid currentColor;
+    border-bottom-left-radius: 12px;
+}
+
+.flow-branch::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: -6px;
+    width: 10px;
+    height: 10px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.flow-link-open {
+    opacity: 0.3;
+}
+
+.flow-link-active::before {
+    animation: flow-arrow 0.9s ease-in-out infinite;
+}
+
+@keyframes flow-arrow {
+    from {
+        opacity: 0;
+        transform: translateY(-9px) rotate(45deg);
+    }
+
+    50% {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+        transform: translateY(9px) rotate(45deg);
+    }
+}
+
+.automation ::deep .flow-button .mud-icon-root:not([class*="-text"]) {
+    color: inherit;
+}

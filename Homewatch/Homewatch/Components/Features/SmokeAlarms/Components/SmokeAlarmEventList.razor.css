@@ -1,0 +1,20 @@
+.event-log-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.event-log-list ::deep .event-text {
+    display: grid;
+    min-width: 0;
+}
+
+.event-log-list ::deep .mud-list-item-icon {
+    min-width: 32px;
+}
+
+.event-log-list ::deep .event-text .mud-typography {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

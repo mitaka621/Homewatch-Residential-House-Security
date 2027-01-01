@@ -21,7 +21,7 @@ namespace Homewatch.Contracts.Models
 
         public string? GetPreviewVideoUrl(IDeviceTypeVideoStorageService service)
         {
-            return PreviewVideoName is null
+            return PreviewVideoName == null
                 ? null
                 : service.BuildPublicUrl(PreviewVideoName, PreviewVideoUpdatedAt.GetValueOrDefault());
         }

@@ -29,6 +29,9 @@ namespace Homewatch.Contracts.Enums
         SixMonths,
 
         [Display(Name = "1 Year")]
-        OneYear
+        OneYear,
+
+        [Display(Name = "2 Years")]
+        TwoYears
     }
 }

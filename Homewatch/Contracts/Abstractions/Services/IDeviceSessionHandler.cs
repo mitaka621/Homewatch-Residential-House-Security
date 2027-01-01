@@ -11,6 +11,10 @@ namespace Homewatch.Contracts.Abstractions.Services
 
         bool SupportsAlarm { get; }
 
+        IReadOnlyList<AutomationEvent> AutomationEvents { get; }
+
+        IReadOnlyList<AutomationActionType> AutomationActions { get; }
+
         Task OnConnectedAsync(DeviceStreamingHandshakeDto device);
 
         //returns false when the device has nothing more to report, so the connection can be closed

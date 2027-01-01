@@ -25,6 +25,8 @@ namespace Homewatch.Infrastructure.Data.Entities
         [Required]
         public DevicePairStatus PairStatus { get; set; }
 
+        public bool IsAutomationEnabled { get; set; } = true;
+
         [Required]
         public DateTime CreatedAt { get; set; }
 

@@ -112,6 +112,7 @@ textarea,
 #nav-info-dashboard > div:nth-child(1) > a:nth-child(1),
 #nav-recordings > div:nth-child(1) > a:nth-child(1),
 #nav-fans > div:nth-child(1) > a:nth-child(1),
+#nav-smoke-alarms > div:nth-child(1) > a:nth-child(1),
 #nav-analytics > div:nth-child(1) > a:nth-child(1),
 #nav-log-events > div:nth-child(1) > a:nth-child(1),
 #nav-settings > div:nth-child(1) > a:nth-child(1) {
@@ -194,6 +195,15 @@ textarea,
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
+.mud-expansion-panels {
+  border: 1px solid rgba(119, 107, 231, 0.1);
+  border-radius: 16px !important;
+}
+
+.mud-expansion-panels .mud-expand-panel {
+  background: rgba(30, 30, 46, 0.85);
+}
+
 .mud-card:hover {
   border-color: rgba(119, 107, 231, 0.3);
   transform: translateY(-2px);
@@ -221,6 +231,14 @@ textarea,
 
 .mud-alert {
   border-radius: 12px !important;
+}
+
+.mud-alert-position:has(.mud-progress-linear) {
+  align-items: center;
+}
+
+.mud-alert-message:has(.mud-progress-linear) {
+  flex: 1;
 }
 
 .mud-alert:not(.mud-snackbar) {
@@ -281,6 +299,11 @@ textarea,
   box-shadow: 0 0 0 2px rgba(119, 107, 231, 0.2);
 }
 
+.mud-overlay-dialog {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
 .mud-dialog .mud-dialog-title,
 .mud-dialog .mud-dialog-content {
   overflow-wrap: break-word;
@@ -309,9 +332,24 @@ textarea,
   .mobile-drawer {
     display: none !important;
   }
+
+  .centered-under-island {
+    margin-right: 32px;
+  }
 }
 
 @media (max-width: 767px) {
+  .mud-dialog:not(.mud-dialog-fullscreen) {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .mud-dialog:not(.mud-dialog-fullscreen) .mud-dialog-title,
+  .mud-dialog:not(.mud-dialog-fullscreen) .mud-dialog-content:not(.mud-dialog-no-side-padding) {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
   .mobile-menu-btn {
     display: inline-flex !important;
   }

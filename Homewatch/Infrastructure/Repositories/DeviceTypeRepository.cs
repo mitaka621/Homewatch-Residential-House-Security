@@ -90,7 +90,7 @@ namespace Homewatch.Infrastructure.Repositories
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == typeId);
 
-            if (entity is null)
+            if (entity == null)
             {
                 return null;
             }

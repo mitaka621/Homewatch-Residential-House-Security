@@ -15,7 +15,7 @@
                                MaximumFileCount="1"
                                Disabled="_isUploading">
                     <ActivatorContent>
-                        <MudTooltip Text="@(Settings.PreviewVideoName is null ? "Upload preview video" : "Replace preview video")">
+                        <MudTooltip Text="@(Settings.PreviewVideoName == null ? "Upload preview video" : "Replace preview video")">
                             <MudIconButton Icon="@Icons.Material.Filled.VideoFile"
                                            Color="Color.Primary"
                                            Size="Size.Small"
@@ -176,7 +176,7 @@
 
     private async Task UploadPreviewVideoAsync(IBrowserFile? file)
     {
-        if (file is null || !await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
+        if (file == null || !await _adminAuthorizationGuard.TryAuthorizeAdminAsync())
         {
             return;
         }

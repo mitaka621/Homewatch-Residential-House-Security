@@ -92,7 +92,7 @@ namespace Homewatch.Core.Services.Devices
             }
 
             var existing = await _deviceTypeRepository.GetByIdAsync(deviceTypeId);
-            if (existing is null)
+            if (existing == null)
             {
                 return false;
             }
@@ -148,7 +148,7 @@ namespace Homewatch.Core.Services.Devices
         public async Task<bool> DeleteDeviceTypeAsync(Guid deviceTypeId)
         {
             var dto = await _deviceTypeRepository.GetByIdAsync(deviceTypeId);
-            if (dto is null)
+            if (dto == null)
             {
                 return false;
             }

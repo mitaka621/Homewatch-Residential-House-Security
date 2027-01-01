@@ -122,7 +122,7 @@
         var dialog = await _dialogService.ShowAsync<AddDeviceTypeDialog>("Add Device Type", parameters, options);
         var result = await dialog.Result;
 
-        if (result is not null && !result.Canceled && result.Data is true)
+        if (result != null && !result.Canceled && result.Data is true)
         {
             await LoadDeviceTypesAsync();
         }
@@ -190,7 +190,7 @@
         var dialog = await _dialogService.ShowAsync<AddDeviceTypeDialog>("Edit Device Type", parameters, options);
         var result = await dialog.Result;
 
-        if (result is not null && !result.Canceled && result.Data is true)
+        if (result != null && !result.Canceled && result.Data is true)
         {
             await LoadDeviceTypesAsync();
         }

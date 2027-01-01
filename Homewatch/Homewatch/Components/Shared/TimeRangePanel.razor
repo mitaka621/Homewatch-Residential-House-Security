@@ -122,7 +122,7 @@
 
     private bool IsSelected(TimeSpan duration)
     {
-        return TimeRange is { IsCustom: false } && TimeRange.Duration == duration;
+        return TimeRange?.IsCustom == false && TimeRange.Duration == duration;
     }
 
     private async Task SelectPeriodAsync(TimeSpan duration, string name)
@@ -175,7 +175,7 @@
         }
 
         var now = GetUserNow();
-        var endsNow = (TimeRange is { EndsNow: true } && end == _shownEnd) || end >= now.AddMinutes(-1);
+        var endsNow = (TimeRange?.EndsNow == true && end == _shownEnd) || end >= now.AddMinutes(-1);
 
         if (endsNow)
         {

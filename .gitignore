@@ -137,12 +137,13 @@ obj/**/staticwebassets.runtime.json
 /Homewatch/Homewatch/data
 /Homewatch/Homewatch/device-type-icons/*
 !/Homewatch/Homewatch/device-type-icons/camera.svg
-!/Homewatch/Homewatch/device-type-icons/smoke-alarm.svg
+!/Homewatch/Homewatch/device-type-icons/smoke-alarm.png
 !/Homewatch/Homewatch/device-type-icons/water-leak.svg
 !/Homewatch/Homewatch/device-type-icons/environment-sensor.png
 !/Homewatch/Homewatch/device-type-icons/vent-fan.png
 /Homewatch/Homewatch/device-type-videos/*
 !/Homewatch/Homewatch/device-type-videos/environment-sensor.webm
+!/Homewatch/Homewatch/device-type-videos/smoke-alarm.webm
 !/Homewatch/Homewatch/device-type-videos/vent-fan.webm
 /Homewatch/Homewatch/exports
 /firmware/*/compile_commands.json

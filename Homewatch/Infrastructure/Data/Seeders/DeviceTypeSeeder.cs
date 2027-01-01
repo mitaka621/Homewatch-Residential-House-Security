@@ -1,3 +1,4 @@
+using Homewatch.Contracts.Constants;
 using Homewatch.Contracts.Enums;
 using Homewatch.Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,8 @@ namespace Homewatch.Infrastructure.Data.Seeders
         private const string _superMiniBoard = "ESP32-S3 Super Mini";
 
         private static readonly DateTime _filesUpdatedAt = new(2026, 12, 27, 0, 0, 0, DateTimeKind.Utc);
+
+        private static readonly DateTime _smokeAlarmFilesUpdatedAt = new(2026, 12, 30, 0, 0, 0, DateTimeKind.Utc);
 
         public static void Seed(ModelBuilder modelBuilder)
         {
@@ -45,8 +48,8 @@ namespace Homewatch.Infrastructure.Data.Seeders
                     Id = Guid.Parse("a6cd3578-acd5-4354-1901-08df053f58df"),
                     Name = "Smoke Alarm Detector",
                     Description = "Listens to a regular smoke detector and alerts the server when it sounds. Sends a health report every 24 hours.",
-                    IconName = "smoke-alarm.svg",
-                    IconUpdatedAt = _filesUpdatedAt,
+                    IconName = "smoke-alarm.png",
+                    IconUpdatedAt = _smokeAlarmFilesUpdatedAt,
                     Attributes = DeviceTypeAttributes.BatteryPowered,
                     MainBoard = _superMiniBoard,
                     DeviceCategory = DeviceTypeCategories.SmokeAlarm
@@ -97,7 +100,10 @@ namespace Homewatch.Infrastructure.Data.Seeders
                 new DeviceCategorySettings
                 {
                     DeviceCategory = DeviceTypeCategories.SmokeAlarm,
-                    ExpectedCommunicationPeriod = CommunicationPeriod.TwoDays
+                    ExpectedCommunicationPeriod = CommunicationPeriod.TwoDays,
+                    TelemetryRetention = SmokeAlarmConfigurationDefaults.TelemetryRetention,
+                    PreviewVideoName = "smoke-alarm.webm",
+                    PreviewVideoUpdatedAt = _smokeAlarmFilesUpdatedAt
                 },
                 new DeviceCategorySettings
                 {
