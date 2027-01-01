@@ -493,6 +493,7 @@ class VentFanView {
 
         this.context.clearRect(0, 0, size, size);
         this.context.drawImage(renderer.domElement, 0, renderer.domElement.height - size, size, size, 0, 0, size, size);
+        this.canvas.dataset.drawn = "";
     }
 }
 

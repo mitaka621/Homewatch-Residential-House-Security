@@ -1,4 +1,5 @@
 .vent-fan-model {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -14,11 +15,21 @@
     filter: grayscale(0.8);
 }
 
-.vent-fan-model canvas {
+.vent-fan-model canvas,
+.vent-fan-model-picture {
     display: block;
     width: 100%;
     height: 100%;
     mask-image: linear-gradient(to bottom, #000 88%, transparent 100%);
+}
+
+.vent-fan-model-picture {
+    position: absolute;
+    inset: 0;
+}
+
+.vent-fan-model canvas[data-drawn] + .vent-fan-model-picture {
+    display: none;
 }
 
 .vent-fan-model ::deep .vent-fan-model-fallback {

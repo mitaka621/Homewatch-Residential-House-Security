@@ -1,0 +1,41 @@
+@inject IDeviceTypeService _deviceTypeService
+@inject IDeviceCategorySettingsService _deviceCategorySettingsService
+@inject IDeviceTypeIconStorageService _deviceTypeIconStorageService
+@inject IDeviceTypeVideoStorageService _deviceTypeVideoStorageService
+
+<div hidden>
+    @foreach (var iconUrl in _iconUrls.Take(_startedFilesCount))
+    {
+        <img src="@iconUrl" alt="" fetchpriority="low" @onload="StartNextFile" @onerror="StartNextFile" />
+    }
+    @foreach (var videoUrl in _videoUrls.Take(_startedFilesCount - _iconUrls.Count))
+    {
+        <link rel="preload" href="@videoUrl" as="fetch" crossorigin="anonymous" fetchpriority="low" @onload="StartNextFile" @onerror="StartNextFile" />
+    }
+</div>
+
+@code {
+    private List<string> _iconUrls = [];
+    private List<string> _videoUrls = [];
+    private int _startedFilesCount = 1;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var deviceTypes = await _deviceTypeService.GetAllDeviceTypesAsync();
+        var categorySettings = await _deviceCategorySettingsService.GetAllAsync();
+
+        _iconUrls = deviceTypes.Select(x => x.GetIconUrl(_deviceTypeIconStorageService)).Distinct().ToList();
+        _videoUrls = categorySettings.Select(x => x.GetPreviewVideoUrl(_deviceTypeVideoStorageService)).OfType<string>().ToList();
+        StateHasChanged();
+    }
+
+    private void StartNextFile()
+    {
+        _startedFilesCount++;
+    }
+}

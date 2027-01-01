@@ -12,12 +12,14 @@
     else
     {
         <canvas @ref="_canvas" role="img" aria-label="@Description"></canvas>
+        <img class="vent-fan-model-picture" src="@Assets[_picturePath]" alt="" />
     }
 </div>
 
 @code {
     private const string _scriptPath = "js/ventFanView.js";
     private const string _modelPath = "models/vent-fan.glb";
+    private const string _picturePath = "resources/images/vent-fan.webp";
 
     private ElementReference _canvas;
     private IJSObjectReference? _script;
